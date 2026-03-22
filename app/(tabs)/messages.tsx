@@ -4,47 +4,21 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { Search, Edit, User, Users, Heart } from 'lucide-react-native';
 import { useRouter } from 'expo-router';
 
-const conversations = [
-    {
-        id: '1',
-        name: 'Famille',
-        message: 'Maman: N\'oubliez pas le repas de vendredi !',
-        time: '10:30',
-        unread: 2,
-        type: 'group',
-        avatar: Users,
-        color: '#3B82F6'
-    },
-    {
-        id: '2',
-        name: 'Mon Époux',
-        message: 'Salam, je rentre un peu plus tard ce soir.',
-        time: '09:15',
-        unread: 0,
-        type: 'private',
-        avatar: Heart,
-        color: '#EC4899'
-    },
-    {
-        id: '3',
-        name: 'Groupe Mosquée',
-        message: 'Imam: La prière de l\'Eid sera à 8h00.',
-        time: 'Hier',
-        unread: 5,
-        type: 'group',
-        avatar: User,
-        color: '#10B981'
-    },
-];
+import { useData } from '../../context/DataContext';
 
 export default function MessagesScreen() {
     const router = useRouter();
+    const { partner, messages, isPartnerOnline } = useData();
 
-    const handlePress = (id: string) => {
-        if (id === '2') { // Partner chat
+    const handlePress = () => {
+        if (partner) {
             router.push('/chat');
         }
     };
+
+    // Calculate unread count
+    const unreadCount = messages.filter((m: any) => !m.read && m.senderId === partner?.id).length;
+    const lastMessage = messages.length > 0 ? messages[messages.length - 1] : null;
 
     return (
         <SafeAreaView style={styles.container} edges={['top']}>
@@ -54,43 +28,45 @@ export default function MessagesScreen() {
                     <TouchableOpacity style={styles.iconButton}>
                         <Search size={24} color="#FFFFFF" />
                     </TouchableOpacity>
-                    <TouchableOpacity style={styles.iconButton}>
-                        <Edit size={24} color="#FFFFFF" />
-                    </TouchableOpacity>
                 </View>
             </View>
 
-            <FlatList
-                data={conversations}
-                keyExtractor={(item) => item.id}
-                contentContainerStyle={styles.listContent}
-                renderItem={({ item }) => (
+            <View style={styles.listContent}>
+                {partner ? (
                     <TouchableOpacity
                         style={styles.conversationItem}
-                        onPress={() => handlePress(item.id)}
+                        onPress={handlePress}
                     >
-                        <View style={[styles.avatarContainer, { backgroundColor: item.color }]}>
-                            <item.avatar size={24} color="#FFFFFF" />
+                        <View style={[styles.avatarContainer, { backgroundColor: '#10B981' }]}>
+                            <User size={24} color="#FFFFFF" />
+                            {isPartnerOnline && <View style={styles.onlineBadge} />}
                         </View>
                         <View style={styles.messageContent}>
                             <View style={styles.messageHeader}>
-                                <Text style={styles.name}>{item.name}</Text>
-                                <Text style={styles.time}>{item.time}</Text>
+                                <Text style={styles.name}>{partner.fullName}</Text>
+                                <Text style={styles.time}>
+                                    {lastMessage ? new Date(lastMessage.timestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : ''}
+                                </Text>
                             </View>
                             <View style={styles.messageFooter}>
                                 <Text style={styles.lastMessage} numberOfLines={1}>
-                                    {item.message}
+                                    {lastMessage ? lastMessage.content : 'Démarrer la conversation'}
                                 </Text>
-                                {item.unread > 0 && (
+                                {unreadCount > 0 && (
                                     <View style={styles.unreadBadge}>
-                                        <Text style={styles.unreadText}>{item.unread}</Text>
+                                        <Text style={styles.unreadText}>{unreadCount}</Text>
                                     </View>
                                 )}
                             </View>
                         </View>
                     </TouchableOpacity>
+                ) : (
+                    <View style={styles.emptyState}>
+                        <Text style={styles.emptyText}>Aucun partenaire associé.</Text>
+                        <Text style={styles.emptySubText}>Invitez un partenaire pour commencer à discuter.</Text>
+                    </View>
                 )}
-            />
+            </View>
         </SafeAreaView>
     );
 }
@@ -137,6 +113,18 @@ const styles = StyleSheet.create({
         alignItems: 'center',
         justifyContent: 'center',
         marginRight: 16,
+        position: 'relative',
+    },
+    onlineBadge: {
+        position: 'absolute',
+        bottom: 2,
+        right: 2,
+        width: 12,
+        height: 12,
+        borderRadius: 6,
+        backgroundColor: '#10B981',
+        borderWidth: 2,
+        borderColor: '#0F172A',
     },
     messageContent: {
         flex: 1,
@@ -179,5 +167,23 @@ const styles = StyleSheet.create({
         color: '#FFFFFF',
         fontSize: 10,
         fontWeight: 'bold',
+    },
+    emptyState: {
+        flex: 1,
+        alignItems: 'center',
+        justifyContent: 'center',
+        marginTop: 100,
+    },
+    emptyText: {
+        color: '#FFFFFF',
+        fontSize: 18,
+        fontWeight: 'bold',
+        marginBottom: 8,
+        fontFamily: 'Outfit',
+    },
+    emptySubText: {
+        color: '#94A3B8',
+        fontSize: 14,
+        textAlign: 'center',
     },
 });

@@ -1,152 +1,194 @@
 import React from 'react';
-import { ScrollView, TouchableOpacity, View, Text, StyleSheet, Image } from 'react-native';
+import { ScrollView, TouchableOpacity, View, Text, StyleSheet, Animated } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { useAuthStore } from '../../stores/authStore';
 import { useData } from '../../context/DataContext';
+import { Settings, ChevronRight, Flame, BookOpen, MessageCircle, Sparkles, PenLine } from 'lucide-react-native';
+import { darkTheme, spacing, radius, fontSize, fontWeight, shadows } from '../../constants/theme';
+import { useAnimatedMount, useStaggeredMount } from '../../lib/utils/animations';
 
 export default function ProfileScreen() {
     const router = useRouter();
     const user = useAuthStore(state => state.user);
     const signOut = useAuthStore(state => state.signOut);
-    const { currentUser, getStreak, theme } = useData();
+    const {
+        currentUser,
+        getStreak,
+        quranCompletion,
+        prayerLogs,
+        duaUserData,
+        journalEntries,
+    } = useData();
+
     const streak = getStreak(currentUser.id);
-    const isDark = theme === 'dark';
+    const headerAnim = useAnimatedMount(500, 0, 20);
+    const staggeredItems = useStaggeredMount(4, 100);
+
+    // ─── Stats dynamiques ─────────────────────────────────────
+    const today = new Date().toISOString().split('T')[0];
+    const userLog = prayerLogs[currentUser.id]?.find(l => l.date === today);
+    const prayersToday = userLog ? Object.values(userLog.prayers).filter(Boolean).length : 0;
+
+    // Total prières sur 30 jours
+    const thirtyDaysAgo = new Date();
+    thirtyDaysAgo.setDate(thirtyDaysAgo.getDate() - 30);
+    const recentLogs = prayerLogs[currentUser.id]?.filter(l => new Date(l.date) >= thirtyDaysAgo) || [];
+    const totalPrayers = recentLogs.reduce((acc, log) => acc + Object.values(log.prayers).filter(Boolean).length, 0);
+
+    const quranPercent = Math.round(quranCompletion(currentUser.id));
+    const favDuasCount = Object.values(duaUserData[currentUser.id] || {}).filter((d: any) => d?.isFavorite).length;
+
+    const stats = [
+        { label: 'Streak', value: streak.currentDays, icon: '🔥', color: '#F59E0B' },
+        { label: 'Prières (30j)', value: totalPrayers, icon: '🕌', color: '#10B981' },
+        { label: 'Duas favoris', value: favDuasCount, icon: '🤲', color: '#3B82F6' },
+        { label: 'Quran', value: `${quranPercent}%`, icon: '📖', color: '#8B5CF6' },
+    ];
+
+    // ─── Badges dynamiques ────────────────────────────────────
+    const badges = [
+        { id: 1, icon: '🌅', name: 'Lève-tôt', unlocked: streak.currentDays >= 7 },
+        { id: 2, icon: '📚', name: 'Lecteur', unlocked: quranPercent > 0 },
+        { id: 3, icon: '🕌', name: 'Fidèle', unlocked: prayersToday === 5 },
+        { id: 4, icon: '🔥', name: 'En Feu', unlocked: streak.currentDays >= 30 },
+        { id: 5, icon: '✍️', name: 'Écrivain', unlocked: journalEntries.length >= 7 },
+        { id: 6, icon: '💎', name: 'Diamant', unlocked: streak.currentDays >= 100 },
+    ];
+
+    const unlockedCount = badges.filter(b => b.unlocked).length;
 
     const handleSignOut = async () => {
         await signOut();
         router.replace('/(auth)/login');
     };
 
-    const stats = [
-        { label: 'Jours Streak', value: streak.currentDays, icon: '🔥', color: '#F59E0B' },
-        { label: 'Prières', value: '142', icon: '🕌', color: '#10B981' },
-        { label: 'Duas', value: '56', icon: '🤲', color: '#3B82F6' },
-        { label: 'Quran', value: '12%', icon: '📖', color: '#8B5CF6' },
+    const quickActions = [
+        { id: 'coach', icon: Sparkles, label: 'Coach AI', desc: 'Posez vos questions', color: '#6366F1', route: '/coach/' },
+        { id: 'journal', icon: PenLine, label: 'Journal', desc: 'Vos réflexions', color: '#EC4899', route: '/(tabs)/journal' },
+        { id: 'messages', icon: MessageCircle, label: 'Messages', desc: 'Discussions', color: '#10B981', route: '/chat/' },
     ];
-
-    const badges = [
-        { id: 1, icon: '🌅', name: 'Lève-tôt', unlocked: true },
-        { id: 2, icon: '📚', name: 'Savant', unlocked: true },
-        { id: 3, icon: '🕌', name: 'Fidèle', unlocked: true },
-        { id: 4, icon: '🌙', name: 'Veilleur', unlocked: false },
-    ];
-
-    const bgStyle = { backgroundColor: isDark ? '#0F172A' : '#F8FAFC' };
-    const cardBgStyle = { backgroundColor: isDark ? '#1E293B' : '#FFFFFF' };
-    const textStyle = { color: isDark ? '#F1F5F9' : '#1E293B' };
-    const subTextStyle = { color: isDark ? '#94A3B8' : '#64748B' };
-    const borderStyle = { borderColor: isDark ? '#334155' : '#F1F5F9' };
-    const headerStyle = { backgroundColor: isDark ? '#1E293B' : '#FFFFFF', shadowColor: isDark ? '#000' : '#000' };
 
     return (
-        <SafeAreaView style={[styles.container, bgStyle]} edges={['top']}>
+        <SafeAreaView style={styles.container} edges={['top']}>
             <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
-                {/* Premium Header */}
-                <View style={[styles.header, headerStyle]}>
+                {/* Header + Profile Card */}
+                <Animated.View style={[styles.header, headerAnim.style]}>
                     <View style={styles.headerTop}>
-                        <Text style={[styles.headerTitle, textStyle]}>Mon Profil</Text>
-                        <TouchableOpacity onPress={() => router.push('/settings/' as any)} style={[styles.settingsButton, isDark && { backgroundColor: '#334155' }]}>
-                            <Text style={[styles.settingsIcon, textStyle]}>⚙️</Text>
+                        <Text style={styles.headerTitle}>Mon Profil</Text>
+                        <TouchableOpacity
+                            onPress={() => router.push('/settings/' as any)}
+                            style={styles.settingsButton}
+                        >
+                            <Settings size={22} color={darkTheme.textSecondary} />
                         </TouchableOpacity>
                     </View>
 
                     <View style={styles.profileCard}>
                         <View style={styles.avatarContainer}>
-                            <View style={[styles.avatar, { borderColor: isDark ? '#064E3B' : '#ECFDF5' }]}>
+                            <View style={styles.avatar}>
                                 <Text style={styles.avatarText}>
                                     {(currentUser.fullName || 'U')[0].toUpperCase()}
                                 </Text>
                             </View>
-                            <View style={[styles.statusBadge, { borderColor: isDark ? '#1E293B' : '#FFFFFF' }]}>
-                                <Text style={styles.statusIcon}>✨</Text>
-                            </View>
+                            {streak.currentDays >= 7 && (
+                                <View style={styles.statusBadge}>
+                                    <Flame size={14} color="#FFFFFF" />
+                                </View>
+                            )}
                         </View>
                         <View style={styles.profileInfo}>
-                            <Text style={[styles.profileName, textStyle]}>{currentUser.fullName}</Text>
-                            <Text style={[styles.profileEmail, subTextStyle]}>{currentUser.email}</Text>
-                            <View style={[styles.levelBadge, isDark ? { backgroundColor: '#334155' } : { backgroundColor: '#F1F5F9' }]}>
-                                <Text style={[styles.levelText, subTextStyle]}>Niveau 5 • Fidèle Serviteur</Text>
+                            <Text style={styles.profileName}>{currentUser.fullName}</Text>
+                            <Text style={styles.profileEmail}>{currentUser.email}</Text>
+                            <View style={styles.levelBadge}>
+                                <Text style={styles.levelText}>
+                                    {unlockedCount}/{badges.length} badges • Streak {streak.currentDays}j
+                                </Text>
                             </View>
                             {currentUser.partnerId && (
-                                <View style={[styles.levelBadge, { marginTop: 8, backgroundColor: isDark ? 'rgba(16, 185, 129, 0.2)' : '#ECFDF5' }]}>
-                                    <Text style={[styles.levelText, { color: '#10B981' }]}>❤️ Lié avec Partenaire</Text>
+                                <View style={styles.partnerBadge}>
+                                    <Text style={styles.partnerBadgeText}>❤️ Lié avec Partenaire</Text>
                                 </View>
                             )}
                         </View>
                     </View>
-                </View>
+                </Animated.View>
 
-                {/* Stats Dashboard */}
-                <View style={styles.section}>
-                    <Text style={[styles.sectionTitle, textStyle]}>Statistiques</Text>
+                {/* Stats */}
+                <Animated.View style={[styles.section, staggeredItems[0]?.style]}>
+                    <Text style={styles.sectionTitle}>📊 Statistiques</Text>
                     <View style={styles.statsGrid}>
                         {stats.map((stat, index) => (
-                            <View key={index} style={[styles.statCard, cardBgStyle]}>
+                            <View key={index} style={styles.statCard}>
                                 <View style={[styles.statIconContainer, { backgroundColor: `${stat.color}15` }]}>
                                     <Text style={styles.statIcon}>{stat.icon}</Text>
                                 </View>
-                                <Text style={[styles.statValue, textStyle]}>{stat.value}</Text>
-                                <Text style={[styles.statLabel, subTextStyle]}>{stat.label}</Text>
+                                <Text style={styles.statValue}>{stat.value}</Text>
+                                <Text style={styles.statLabel}>{stat.label}</Text>
                             </View>
                         ))}
                     </View>
-                </View>
+                </Animated.View>
 
-                {/* Gamification / Badges */}
-                <View style={styles.section}>
+                {/* Badges */}
+                <Animated.View style={[styles.section, staggeredItems[1]?.style]}>
                     <View style={styles.sectionHeader}>
-                        <Text style={[styles.sectionTitle, textStyle]}>Badges & Succès</Text>
-                        <TouchableOpacity>
-                            <Text style={styles.seeAllText}>Voir tout</Text>
-                        </TouchableOpacity>
+                        <Text style={styles.sectionTitle}>🏅 Badges & Succès</Text>
+                        <Text style={styles.badgeCount}>{unlockedCount}/{badges.length}</Text>
                     </View>
                     <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.badgesScroll}>
                         {badges.map((badge) => (
                             <View key={badge.id} style={[styles.badgeCard, !badge.unlocked && styles.badgeLocked]}>
-                                <View style={[styles.badgeIconContainer, cardBgStyle, borderStyle]}>
+                                <View style={styles.badgeIconContainer}>
                                     <Text style={styles.badgeIcon}>{badge.icon}</Text>
-                                    {!badge.unlocked && <View style={[styles.lockOverlay, { borderColor: isDark ? '#1E293B' : '#FFFFFF', backgroundColor: isDark ? '#475569' : '#CBD5E1' }]}><Text>🔒</Text></View>}
+                                    {!badge.unlocked && (
+                                        <View style={styles.lockOverlay}>
+                                            <Text style={{ fontSize: 10 }}>🔒</Text>
+                                        </View>
+                                    )}
                                 </View>
-                                <Text style={[styles.badgeName, subTextStyle]}>{badge.name}</Text>
+                                <Text style={styles.badgeName}>{badge.name}</Text>
                             </View>
                         ))}
                     </ScrollView>
-                </View>
+                </Animated.View>
 
                 {/* Quick Actions */}
-                <View style={styles.section}>
-                    <Text style={[styles.sectionTitle, textStyle]}>Raccourcis</Text>
+                <Animated.View style={[styles.section, staggeredItems[2]?.style]}>
+                    <Text style={styles.sectionTitle}>⚡ Raccourcis</Text>
                     <View style={styles.actionsGrid}>
-                        <TouchableOpacity
-                            style={[styles.actionCard, cardBgStyle]}
-                            onPress={() => router.push('/coach/' as any)}
-                        >
-                            <View style={[styles.actionIconBg, { backgroundColor: isDark ? '#312E81' : '#EEF2FF' }]}>
-                                <Text style={styles.actionIcon}>🤖</Text>
-                            </View>
-                            <View style={styles.actionContent}>
-                                <Text style={[styles.actionTitle, textStyle]}>Coach AI</Text>
-                                <Text style={[styles.actionDesc, subTextStyle]}>Posez vos questions</Text>
-                            </View>
-                            <Text style={styles.chevron}>›</Text>
-                        </TouchableOpacity>
-
-                        <TouchableOpacity
-                            style={[styles.actionCard, cardBgStyle]}
-                            onPress={() => router.push('/chat/' as any)}
-                        >
-                            <View style={[styles.actionIconBg, { backgroundColor: isDark ? 'rgba(16, 185, 129, 0.2)' : '#ECFDF5' }]}>
-                                <Text style={styles.actionIcon}>💬</Text>
-                            </View>
-                            <View style={styles.actionContent}>
-                                <Text style={[styles.actionTitle, textStyle]}>Messagerie</Text>
-                                <Text style={[styles.actionDesc, subTextStyle]}>Discutez avec vos proches</Text>
-                            </View>
-                            <Text style={styles.chevron}>›</Text>
-                        </TouchableOpacity>
+                        {quickActions.map((action) => (
+                            <TouchableOpacity
+                                key={action.id}
+                                style={styles.actionCard}
+                                onPress={() => router.push(action.route as any)}
+                                activeOpacity={0.8}
+                            >
+                                <View style={[styles.actionIconBg, { backgroundColor: `${action.color}15` }]}>
+                                    <action.icon size={22} color={action.color} />
+                                </View>
+                                <View style={styles.actionContent}>
+                                    <Text style={styles.actionTitle}>{action.label}</Text>
+                                    <Text style={styles.actionDesc}>{action.desc}</Text>
+                                </View>
+                                <ChevronRight size={18} color={darkTheme.textDim} />
+                            </TouchableOpacity>
+                        ))}
                     </View>
-                </View>
+                </Animated.View>
+
+                {/* Best Streak */}
+                <Animated.View style={[styles.section, staggeredItems[3]?.style]}>
+                    <View style={styles.bestStreakCard}>
+                        <Text style={styles.bestStreakEmoji}>🏆</Text>
+                        <View>
+                            <Text style={styles.bestStreakLabel}>Meilleur Streak</Text>
+                            <Text style={styles.bestStreakValue}>{streak.bestDays} jours</Text>
+                        </View>
+                    </View>
+                </Animated.View>
+
+                <View style={{ height: 80 }} />
             </ScrollView>
         </SafeAreaView>
     );
@@ -155,132 +197,156 @@ export default function ProfileScreen() {
 const styles = StyleSheet.create({
     container: {
         flex: 1,
+        backgroundColor: darkTheme.background,
     },
     scrollContent: {
         paddingBottom: 40,
     },
+
+    // Header
     header: {
-        padding: 24,
-        paddingTop: 16,
-        borderBottomLeftRadius: 32,
-        borderBottomRightRadius: 32,
-        shadowOffset: { width: 0, height: 4 },
-        shadowOpacity: 0.05,
-        shadowRadius: 12,
-        elevation: 5,
-        marginBottom: 24,
+        padding: spacing.xl,
+        paddingTop: spacing.lg,
+        backgroundColor: darkTheme.surface,
+        borderBottomLeftRadius: radius['3xl'],
+        borderBottomRightRadius: radius['3xl'],
+        marginBottom: spacing.xl,
+        ...shadows.md,
     },
     headerTop: {
         flexDirection: 'row',
         justifyContent: 'space-between',
         alignItems: 'center',
-        marginBottom: 24,
+        marginBottom: spacing.xl,
     },
     headerTitle: {
-        fontSize: 28,
-        fontWeight: '800',
+        fontSize: fontSize['2xl'],
+        fontWeight: fontWeight.extrabold,
+        color: darkTheme.text,
     },
     settingsButton: {
-        padding: 8,
-        borderRadius: 12,
+        width: 42,
+        height: 42,
+        borderRadius: radius.lg,
+        backgroundColor: darkTheme.glass,
+        alignItems: 'center',
+        justifyContent: 'center',
     },
-    settingsIcon: {
-        fontSize: 20,
-    },
+
+    // Profile Card
     profileCard: {
         flexDirection: 'row',
         alignItems: 'center',
     },
     avatarContainer: {
         position: 'relative',
-        marginRight: 20,
+        marginRight: spacing.xl,
     },
     avatar: {
-        width: 84,
-        height: 84,
-        borderRadius: 42,
-        backgroundColor: '#10B981',
+        width: 80,
+        height: 80,
+        borderRadius: 40,
+        backgroundColor: darkTheme.primary,
         justifyContent: 'center',
         alignItems: 'center',
-        borderWidth: 4,
+        borderWidth: 3,
+        borderColor: darkTheme.primaryBorder,
     },
     avatarText: {
-        fontSize: 36,
-        fontWeight: 'bold',
+        fontSize: fontSize['4xl'],
+        fontWeight: fontWeight.bold,
         color: '#FFFFFF',
     },
     statusBadge: {
         position: 'absolute',
-        bottom: 0,
-        right: 0,
+        bottom: -2,
+        right: -2,
         backgroundColor: '#F59E0B',
         width: 28,
         height: 28,
         borderRadius: 14,
         justifyContent: 'center',
         alignItems: 'center',
-        borderWidth: 2,
-    },
-    statusIcon: {
-        fontSize: 14,
+        borderWidth: 3,
+        borderColor: darkTheme.surface,
     },
     profileInfo: {
         flex: 1,
     },
     profileName: {
-        fontSize: 22,
-        fontWeight: 'bold',
-        marginBottom: 4,
+        fontSize: fontSize.xl,
+        fontWeight: fontWeight.bold,
+        color: darkTheme.text,
+        marginBottom: 2,
     },
     profileEmail: {
-        fontSize: 14,
-        marginBottom: 12,
+        fontSize: fontSize.sm,
+        color: darkTheme.textMuted,
+        marginBottom: spacing.sm,
     },
     levelBadge: {
-        paddingHorizontal: 12,
-        paddingVertical: 6,
-        borderRadius: 20,
+        backgroundColor: darkTheme.glass,
+        paddingHorizontal: spacing.md,
+        paddingVertical: spacing.xs,
+        borderRadius: radius.full,
         alignSelf: 'flex-start',
     },
     levelText: {
-        fontSize: 12,
-        fontWeight: '600',
+        fontSize: fontSize.xs,
+        fontWeight: fontWeight.semibold,
+        color: darkTheme.textSecondary,
     },
+    partnerBadge: {
+        backgroundColor: darkTheme.primaryBg,
+        paddingHorizontal: spacing.md,
+        paddingVertical: spacing.xs,
+        borderRadius: radius.full,
+        alignSelf: 'flex-start',
+        marginTop: spacing.xs,
+    },
+    partnerBadgeText: {
+        fontSize: fontSize.xs,
+        fontWeight: fontWeight.semibold,
+        color: darkTheme.primary,
+    },
+
+    // Section
     section: {
-        paddingHorizontal: 24,
-        marginBottom: 28,
+        paddingHorizontal: spacing.xl,
+        marginBottom: spacing.xl,
     },
     sectionHeader: {
         flexDirection: 'row',
         justifyContent: 'space-between',
         alignItems: 'center',
-        marginBottom: 16,
+        marginBottom: spacing.lg,
     },
     sectionTitle: {
-        fontSize: 18,
-        fontWeight: '700',
-        marginBottom: 16,
+        fontSize: fontSize.lg,
+        fontWeight: fontWeight.bold,
+        color: darkTheme.text,
+        marginBottom: spacing.lg,
     },
-    seeAllText: {
-        fontSize: 14,
-        fontWeight: '600',
-        color: '#10B981',
+    badgeCount: {
+        fontSize: fontSize.sm,
+        fontWeight: fontWeight.semibold,
+        color: darkTheme.primary,
     },
+
+    // Stats
     statsGrid: {
         flexDirection: 'row',
         flexWrap: 'wrap',
-        gap: 12,
+        gap: spacing.md,
     },
     statCard: {
-        width: '48%',
-        padding: 16,
-        borderRadius: 20,
+        width: '47%',
+        padding: spacing.lg,
+        borderRadius: radius.xl,
         alignItems: 'center',
-        shadowColor: '#000',
-        shadowOffset: { width: 0, height: 2 },
-        shadowOpacity: 0.03,
-        shadowRadius: 8,
-        elevation: 2,
+        backgroundColor: darkTheme.surface,
+        borderWidth: 1,
+        borderColor: darkTheme.border,
     },
     statIconContainer: {
         width: 48,
@@ -288,31 +354,35 @@ const styles = StyleSheet.create({
         borderRadius: 24,
         justifyContent: 'center',
         alignItems: 'center',
-        marginBottom: 12,
+        marginBottom: spacing.sm,
     },
     statIcon: {
         fontSize: 24,
     },
     statValue: {
-        fontSize: 24,
-        fontWeight: '800',
-        marginBottom: 4,
+        fontSize: fontSize['2xl'],
+        fontWeight: fontWeight.extrabold,
+        color: darkTheme.text,
+        marginBottom: 2,
     },
     statLabel: {
-        fontSize: 13,
-        fontWeight: '500',
+        fontSize: fontSize.xs,
+        fontWeight: fontWeight.medium,
+        color: darkTheme.textMuted,
     },
+
+    // Badges
     badgesScroll: {
-        marginHorizontal: -24,
-        paddingHorizontal: 24,
+        marginHorizontal: -spacing.xl,
+        paddingHorizontal: spacing.xl,
     },
     badgeCard: {
         alignItems: 'center',
-        marginRight: 20,
+        marginRight: spacing.lg,
         width: 80,
     },
     badgeLocked: {
-        opacity: 0.5,
+        opacity: 0.4,
     },
     badgeIconContainer: {
         width: 64,
@@ -320,72 +390,91 @@ const styles = StyleSheet.create({
         borderRadius: 32,
         justifyContent: 'center',
         alignItems: 'center',
-        marginBottom: 8,
-        shadowColor: '#000',
-        shadowOffset: { width: 0, height: 2 },
-        shadowOpacity: 0.05,
-        shadowRadius: 4,
-        elevation: 2,
+        marginBottom: spacing.sm,
+        backgroundColor: darkTheme.surface,
         borderWidth: 1,
+        borderColor: darkTheme.border,
     },
     badgeIcon: {
-        fontSize: 32,
+        fontSize: 30,
     },
     lockOverlay: {
         position: 'absolute',
         bottom: 0,
         right: 0,
-        width: 24,
-        height: 24,
-        borderRadius: 12,
+        width: 22,
+        height: 22,
+        borderRadius: 11,
         justifyContent: 'center',
         alignItems: 'center',
+        backgroundColor: darkTheme.glass,
         borderWidth: 2,
+        borderColor: darkTheme.surface,
     },
     badgeName: {
-        fontSize: 12,
-        fontWeight: '600',
+        fontSize: fontSize.xs,
+        fontWeight: fontWeight.semibold,
+        color: darkTheme.textMuted,
         textAlign: 'center',
     },
+
+    // Actions
     actionsGrid: {
-        gap: 12,
+        gap: spacing.md,
     },
     actionCard: {
         flexDirection: 'row',
         alignItems: 'center',
-        padding: 16,
-        borderRadius: 20,
-        shadowColor: '#000',
-        shadowOffset: { width: 0, height: 2 },
-        shadowOpacity: 0.03,
-        shadowRadius: 8,
-        elevation: 2,
+        padding: spacing.lg,
+        borderRadius: radius.xl,
+        backgroundColor: darkTheme.surface,
+        borderWidth: 1,
+        borderColor: darkTheme.border,
     },
     actionIconBg: {
-        width: 48,
-        height: 48,
-        borderRadius: 16,
+        width: 46,
+        height: 46,
+        borderRadius: radius.lg,
         justifyContent: 'center',
         alignItems: 'center',
-        marginRight: 16,
-    },
-    actionIcon: {
-        fontSize: 24,
+        marginRight: spacing.lg,
     },
     actionContent: {
         flex: 1,
     },
     actionTitle: {
-        fontSize: 16,
-        fontWeight: '700',
+        fontSize: fontSize.base,
+        fontWeight: fontWeight.bold,
+        color: darkTheme.text,
         marginBottom: 2,
     },
     actionDesc: {
-        fontSize: 13,
+        fontSize: fontSize.xs,
+        color: darkTheme.textMuted,
     },
-    chevron: {
-        fontSize: 20,
-        color: '#CBD5E1',
-        fontWeight: 'bold',
+
+    // Best Streak
+    bestStreakCard: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        backgroundColor: 'rgba(245, 158, 11, 0.08)',
+        padding: spacing.xl,
+        borderRadius: radius.xl,
+        gap: spacing.lg,
+        borderWidth: 1,
+        borderColor: 'rgba(245, 158, 11, 0.15)',
+    },
+    bestStreakEmoji: {
+        fontSize: 36,
+    },
+    bestStreakLabel: {
+        fontSize: fontSize.sm,
+        color: darkTheme.textMuted,
+        marginBottom: 2,
+    },
+    bestStreakValue: {
+        fontSize: fontSize.xl,
+        fontWeight: fontWeight.extrabold,
+        color: '#F59E0B',
     },
 });

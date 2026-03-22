@@ -20,8 +20,8 @@ export default function SurahsScreen() {
 
     const renderSurahCard = ({ item }: { item: SurahData }) => {
         const progress = getSurahProgress(currentUser.id, item.id);
-        const progressPercent = progress?.versesRead
-            ? Math.round((progress.versesRead / item.versesCount) * 100)
+        const progressPercent = progress?.versesRead?.length
+            ? Math.round((progress.versesRead.length / item.versesCount) * 100)
             : 0;
 
         return (

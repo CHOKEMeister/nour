@@ -1,44 +1,42 @@
 import React from 'react';
-import { View, Text, TouchableOpacity, StyleSheet, ImageBackground } from 'react-native';
+import { View, Text, TouchableOpacity, StyleSheet, Animated } from 'react-native';
 import { useData } from '../../context/DataContext';
-import type { View as AppView } from '../../types';
 import { Sun, Moon, Sunrise, Star } from 'lucide-react-native';
+import { darkTheme, spacing, radius, fontSize as fs, fontWeight as fw, shadows } from '../../constants/theme';
+import { usePulse } from '../../lib/utils/animations';
 
-interface GreetingCardProps {
-    onNavigate: (view: AppView) => void;
-}
+const GreetingCard: React.FC = () => {
+    const { currentUser, getStreak } = useData();
+    const streak = getStreak(currentUser.id);
+    const iconPulse = usePulse(0.97, 1.03, 1500);
 
-const GreetingCard: React.FC<GreetingCardProps> = ({ onNavigate }) => {
-    const { currentUser } = useData();
-
-    // Determine time of day for dynamic greeting
-    // Determine time of day for dynamic greeting
+    // Dynamic greeting based on time of day
     const hour = new Date().getHours();
     let greeting = "Salam";
     let subText = "Que la paix soit sur vous.";
-    let bgImage = require('../../assets/images/greeting_day.png');
     let IconComponent = Sun;
+    let iconColor = '#F59E0B';
 
     if (hour < 5) {
         greeting = "Bonne nuit";
         subText = "Le repos est aussi une adoration.";
-        bgImage = require('../../assets/images/greeting_night.png');
         IconComponent = Moon;
+        iconColor = '#6366F1';
     } else if (hour < 12) {
         greeting = "Sabah el Kheir";
         subText = "Un nouveau jour de baraka.";
-        bgImage = require('../../assets/images/greeting_morning.png');
         IconComponent = Sunrise;
+        iconColor = '#F59E0B';
     } else if (hour < 18) {
         greeting = "Bonjour";
         subText = "Gardez le souvenir d'Allah.";
-        bgImage = require('../../assets/images/greeting_day.png');
         IconComponent = Sun;
+        iconColor = '#F59E0B';
     } else {
         greeting = "Masa el Kheir";
         subText = "Apaisez votre cœur ce soir.";
-        bgImage = require('../../assets/images/greeting_evening.png');
         IconComponent = Star;
+        iconColor = '#A78BFA';
     }
 
     const dateStr = new Date().toLocaleDateString('fr-FR', {
@@ -48,121 +46,102 @@ const GreetingCard: React.FC<GreetingCardProps> = ({ onNavigate }) => {
     });
 
     return (
-        <TouchableOpacity
-            onPress={() => onNavigate('gamification')}
-            activeOpacity={0.9}
-            style={styles.container}
-        >
-            <ImageBackground source={bgImage} style={styles.backgroundImage} imageStyle={styles.backgroundImageStyle}>
-                <View style={styles.overlay}>
-                    <View style={styles.content}>
-                        <View style={styles.textContainer}>
-                            <View style={styles.dateContainer}>
-                                <IconComponent size={20} color="white" />
-                                <Text style={styles.dateText}>{dateStr}</Text>
-                            </View>
-                            <Text style={styles.greetingText}>
-                                {greeting},{'\n'}
-                                <Text style={styles.nameText}>{currentUser.displayName}</Text>
-                            </Text>
-                            <Text style={styles.subText}>{subText}</Text>
-                        </View>
-
-                        <View style={styles.statusContainer}>
-                            <View style={styles.statusDot} />
-                            <Text style={styles.statusText}>EN LIGNE</Text>
-                        </View>
+        <View style={styles.container}>
+            <View style={styles.content}>
+                <View style={styles.textContainer}>
+                    <View style={styles.dateRow}>
+                        <Animated.View style={iconPulse.style}>
+                            <IconComponent size={18} color={iconColor} />
+                        </Animated.View>
+                        <Text style={styles.dateText}>{dateStr}</Text>
                     </View>
+                    <Text style={styles.greetingText}>
+                        {greeting},{'\n'}
+                        <Text style={styles.nameText}>{currentUser.fullName}</Text>
+                    </Text>
+                    <Text style={styles.subText}>{subText}</Text>
                 </View>
-            </ImageBackground>
-        </TouchableOpacity>
+
+                <View style={styles.rightSection}>
+                    {streak.currentDays > 0 && (
+                        <View style={styles.streakBadge}>
+                            <Text style={styles.streakIcon}>🔥</Text>
+                            <Text style={styles.streakText}>{streak.currentDays}</Text>
+                        </View>
+                    )}
+                </View>
+            </View>
+        </View>
     );
 };
 
 const styles = StyleSheet.create({
     container: {
-        borderRadius: 24,
+        borderRadius: radius.xl,
         overflow: 'hidden',
-        shadowColor: "#000",
-        shadowOffset: {
-            width: 0,
-            height: 6,
-        },
-        shadowOpacity: 0.25,
-        shadowRadius: 8,
-        elevation: 10,
-        marginBottom: 20,
-    },
-    backgroundImage: {
-        width: '100%',
-        minHeight: 200,
-    },
-    backgroundImageStyle: {
-        resizeMode: 'cover',
-    },
-    overlay: {
-        padding: 24,
-        backgroundColor: 'rgba(0,0,0,0.3)', // Add overlay for text readability
-        minHeight: 200,
+        backgroundColor: darkTheme.surface,
+        borderWidth: 1,
+        borderColor: darkTheme.border,
+        marginBottom: spacing.xl,
     },
     content: {
         flexDirection: 'row',
         justifyContent: 'space-between',
         alignItems: 'flex-start',
+        padding: spacing.xl,
     },
     textContainer: {
         flex: 1,
     },
-    dateContainer: {
+    dateRow: {
         flexDirection: 'row',
         alignItems: 'center',
-        marginBottom: 12,
-        gap: 8,
+        marginBottom: spacing.md,
+        gap: spacing.sm,
     },
     dateText: {
-        color: 'rgba(255,255,255,0.95)',
-        fontSize: 14,
-        fontWeight: '500',
+        color: darkTheme.textMuted,
+        fontSize: fs.sm,
+        fontWeight: fw.medium,
         textTransform: 'capitalize',
     },
     greetingText: {
-        color: 'white',
-        fontSize: 30,
-        fontWeight: '800',
+        color: darkTheme.text,
+        fontSize: fs['3xl'],
+        fontWeight: fw.extrabold,
         lineHeight: 38,
-        marginBottom: 8,
+        marginBottom: spacing.sm,
     },
     nameText: {
-        opacity: 0.95,
+        color: darkTheme.primary,
     },
     subText: {
-        color: 'rgba(255,255,255,0.9)',
-        fontSize: 15,
-        fontWeight: '500',
+        color: darkTheme.textSecondary,
+        fontSize: fs.sm,
+        fontWeight: fw.medium,
         lineHeight: 20,
     },
-    statusContainer: {
+    rightSection: {
+        alignItems: 'flex-end',
+    },
+    streakBadge: {
         flexDirection: 'row',
         alignItems: 'center',
-        backgroundColor: 'rgba(255,255,255,0.2)',
-        paddingHorizontal: 12,
-        paddingVertical: 8,
-        borderRadius: 20,
+        backgroundColor: 'rgba(245, 158, 11, 0.1)',
+        paddingHorizontal: spacing.md,
+        paddingVertical: spacing.xs,
+        borderRadius: radius.full,
+        gap: spacing.xs,
         borderWidth: 1,
-        borderColor: 'rgba(255,255,255,0.3)',
+        borderColor: 'rgba(245, 158, 11, 0.2)',
     },
-    statusDot: {
-        width: 8,
-        height: 8,
-        borderRadius: 4,
-        backgroundColor: '#4ADE80',
-        marginRight: 6,
+    streakIcon: {
+        fontSize: 14,
     },
-    statusText: {
-        color: 'white',
-        fontSize: 10,
-        fontWeight: 'bold',
-        letterSpacing: 0.5,
+    streakText: {
+        color: '#F59E0B',
+        fontSize: fs.sm,
+        fontWeight: fw.bold,
     },
 });
 

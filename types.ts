@@ -294,6 +294,7 @@ export interface UserSettings {
     notifications: boolean;
     theme: 'light' | 'dark' | 'system';
     language: string;
+    childMode?: boolean; // Mode enfant pour Coran Quest
 }
 
 export interface SurahData {
@@ -331,7 +332,10 @@ export interface Streak {
     lastUpdate: string;
 }
 
-export type SurahStatus = 'not-started' | 'reading' | 'completed';
+export type SurahStatus = 'not-started' | 'not_started' | 'reading' | 'completed';
+
+// Alias for backwards compatibility
+export type Surah = SurahData;
 
 export interface SurahProgress {
     surahId: number;
@@ -359,7 +363,8 @@ export interface PrayerTimes {
     Asr: string;
     Maghrib: string;
     Isha: string;
-    [key: string]: string;
+    hijriDate?: string;
+    [key: string]: string | undefined;
 }
 
 export interface Location {
@@ -384,6 +389,7 @@ export interface ChatMessage {
     content: string;
     timestamp: number;
     type: MessageType;
+    role?: string;
     read?: boolean;
     metadata?: any;
 }

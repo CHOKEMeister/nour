@@ -2,13 +2,14 @@ import React, { useState, useEffect } from 'react';
 import { View, Text, StyleSheet, Image } from 'react-native';
 import { useData } from '../../context/DataContext';
 import { PRAYER_NAMES, PrayerName } from '../../types';
+import { darkTheme, spacing, radius, fontSize as fs, fontWeight as fw } from '../../constants/theme';
 
 const StatusIndicator: React.FC<{ name: string, isReady: boolean }> = ({ name, isReady }) => (
     <View style={styles.statusRow}>
         <Text style={styles.statusName}>{name}</Text>
         <View style={styles.statusBadge}>
-            <View style={[styles.statusIndicator, { backgroundColor: isReady ? "#10B981" : "#CBD5E1" }]} />
-            <Text style={[styles.statusText, { color: isReady ? "#10B981" : "#94A3B8" }]}>
+            <View style={[styles.statusIndicator, { backgroundColor: isReady ? "#10B981" : darkTheme.textMuted }]} />
+            <Text style={[styles.statusText, { color: isReady ? "#10B981" : darkTheme.textMuted }]}>
                 {isReady ? 'Prêt(e)' : 'Pas prêt'}
             </Text>
         </View>
@@ -114,7 +115,7 @@ const NextPrayerCard: React.FC = () => {
                 <View style={styles.footer}>
                     <StatusIndicator name="Vous" isReady={myReadyStatus} />
                     <View style={styles.verticalDivider} />
-                    <StatusIndicator name={partner.displayName || 'Partenaire'} isReady={partnerReadyStatus} />
+                    <StatusIndicator name={partner.fullName || 'Partenaire'} isReady={partnerReadyStatus} />
                 </View>
             )}
         </View>
@@ -123,24 +124,19 @@ const NextPrayerCard: React.FC = () => {
 
 const styles = StyleSheet.create({
     container: {
-        backgroundColor: '#FFFFFF',
-        borderRadius: 24,
-        padding: 20,
-        shadowColor: "#000",
-        shadowOffset: { width: 0, height: 4 },
-        shadowOpacity: 0.05,
-        shadowRadius: 12,
-        elevation: 4,
-        marginBottom: 24,
+        backgroundColor: darkTheme.glass,
+        borderRadius: radius['2xl'],
+        padding: spacing.xl,
+        marginBottom: spacing.xl,
         borderWidth: 1,
-        borderColor: '#F1F5F9',
+        borderColor: darkTheme.border,
     },
     header: {
-        marginBottom: 20,
+        marginBottom: spacing.xl,
     },
     imageHeader: {
         alignItems: 'center',
-        marginBottom: 10,
+        marginBottom: spacing.md,
     },
     headerImage: {
         width: '100%',
@@ -150,21 +146,21 @@ const styles = StyleSheet.create({
         flexDirection: 'row',
         justifyContent: 'space-between',
         alignItems: 'center',
-        marginBottom: 12,
+        marginBottom: spacing.md,
     },
     label: {
-        fontSize: 12,
-        color: '#94A3B8',
-        fontWeight: '700',
+        fontSize: fs.xs,
+        color: darkTheme.textMuted,
+        fontWeight: fw.bold,
         letterSpacing: 1,
     },
     liveBadge: {
         flexDirection: 'row',
         alignItems: 'center',
-        backgroundColor: '#FEF2F2',
+        backgroundColor: 'rgba(239,68,68,0.15)',
         paddingHorizontal: 8,
         paddingVertical: 4,
-        borderRadius: 12,
+        borderRadius: radius.lg,
     },
     liveDot: {
         width: 6,
@@ -175,7 +171,7 @@ const styles = StyleSheet.create({
     },
     liveText: {
         fontSize: 10,
-        fontWeight: '700',
+        fontWeight: fw.bold,
         color: '#EF4444',
     },
     mainInfo: {
@@ -185,26 +181,26 @@ const styles = StyleSheet.create({
     },
     prayerName: {
         fontSize: 32,
-        fontWeight: '800',
-        color: '#1E293B',
+        fontWeight: fw.extrabold,
+        color: darkTheme.text,
         marginBottom: 4,
         letterSpacing: -0.5,
     },
     prayerTime: {
-        fontSize: 18,
-        fontWeight: '600',
-        color: '#64748B',
+        fontSize: fs.lg,
+        fontWeight: fw.semibold,
+        color: darkTheme.textMuted,
     },
     countdownContainer: {
         alignItems: 'flex-end',
-        backgroundColor: '#F0FDF4',
-        paddingHorizontal: 16,
-        paddingVertical: 10,
-        borderRadius: 16,
+        backgroundColor: 'rgba(16,185,129,0.1)',
+        paddingHorizontal: spacing.lg,
+        paddingVertical: spacing.md,
+        borderRadius: radius.xl,
     },
     countdownLabel: {
         fontSize: 10,
-        fontWeight: '700',
+        fontWeight: fw.bold,
         color: '#10B981',
         marginBottom: 2,
         letterSpacing: 0.5,
@@ -212,31 +208,31 @@ const styles = StyleSheet.create({
     countdown: {
         fontSize: 20,
         fontFamily: 'monospace',
-        fontWeight: '700',
+        fontWeight: fw.bold,
         color: '#10B981',
     },
     footer: {
         flexDirection: 'row',
         justifyContent: 'space-between',
         alignItems: 'center',
-        paddingTop: 16,
+        paddingTop: spacing.lg,
         borderTopWidth: 1,
-        borderTopColor: '#F1F5F9',
+        borderTopColor: darkTheme.border,
     },
     verticalDivider: {
         width: 1,
         height: 24,
-        backgroundColor: '#E2E8F0',
+        backgroundColor: darkTheme.border,
     },
     statusRow: {
         flexDirection: 'row',
         alignItems: 'center',
-        gap: 8,
+        gap: spacing.sm,
     },
     statusName: {
-        fontSize: 13,
-        fontWeight: '600',
-        color: '#64748B',
+        fontSize: fs.sm,
+        fontWeight: fw.semibold,
+        color: darkTheme.textMuted,
         marginRight: 4,
     },
     statusBadge: {
@@ -250,13 +246,13 @@ const styles = StyleSheet.create({
         borderRadius: 4,
     },
     statusText: {
-        fontSize: 12,
-        fontWeight: '600',
+        fontSize: fs.xs,
+        fontWeight: fw.semibold,
     },
     loadingText: {
         textAlign: 'center',
-        color: '#64748B',
-        fontSize: 16,
+        color: darkTheme.textMuted,
+        fontSize: fs.base,
     },
 });
 

@@ -1,8 +1,9 @@
 import React from 'react';
 import { Redirect } from 'expo-router';
-import { View, ActivityIndicator, StyleSheet } from 'react-native';
+import { View, ActivityIndicator, StyleSheet, Text } from 'react-native';
 import { useAuthStore } from '../stores/authStore';
 import { useData } from '../context/DataContext';
+import { darkTheme, fontSize, fontWeight, spacing } from '../constants/theme';
 
 export default function Index() {
     const { session, loading } = useAuthStore();
@@ -11,7 +12,10 @@ export default function Index() {
     if (loading || isLoadingData) {
         return (
             <View style={styles.container}>
-                <ActivityIndicator size="large" color="#10B981" />
+                <Text style={styles.logo}>🕌</Text>
+                <Text style={styles.appName}>Nour</Text>
+                <ActivityIndicator size="large" color="#10B981" style={styles.spinner} />
+                <Text style={styles.loadingText}>Chargement...</Text>
             </View>
         );
     }
@@ -31,6 +35,23 @@ const styles = StyleSheet.create({
         flex: 1,
         alignItems: 'center',
         justifyContent: 'center',
-        backgroundColor: '#F8FAFC',
+        backgroundColor: darkTheme.background,
+    },
+    logo: {
+        fontSize: 64,
+        marginBottom: spacing.lg,
+    },
+    appName: {
+        fontSize: fontSize['3xl'],
+        fontWeight: fontWeight.bold,
+        color: darkTheme.primary,
+        marginBottom: spacing['3xl'],
+    },
+    spinner: {
+        marginBottom: spacing.lg,
+    },
+    loadingText: {
+        fontSize: fontSize.md,
+        color: darkTheme.textMuted,
     },
 });

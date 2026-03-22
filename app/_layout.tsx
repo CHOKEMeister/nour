@@ -5,11 +5,14 @@ import { DataProvider, useData } from '../context/DataContext';
 import { useAuthStore } from '../stores/authStore';
 import { useEffect, useState } from 'react';
 import NotificationToast from '../components/native/NotificationToast';
+import SplashScreen from '../components/SplashScreen';
+import { setupAutoSync } from '../lib/sync/offlineQueue';
 
 function AppContent() {
   const { notificationsEnabled, prayerReadyStates, currentUser } = useData();
   const [toastVisible, setToastVisible] = useState(false);
   const [toastMessage, setToastMessage] = useState('');
+  const [showSplash, setShowSplash] = useState(true);
 
   // Listen for partner ready state changes (which are updated via Realtime)
   useEffect(() => {
@@ -20,9 +23,24 @@ function AppContent() {
     }
   }, [prayerReadyStates, currentUser.partnerId]);
 
+  // Setup offline sync
+  useEffect(() => {
+    const unsubscribe = setupAutoSync((result) => {
+      if (result.processed > 0) {
+        setToastMessage(`✅ ${result.processed} action(s) synchronisée(s)`);
+        setToastVisible(true);
+      }
+    });
+    return () => unsubscribe();
+  }, []);
+
+  if (showSplash) {
+    return <SplashScreen onFinish={() => setShowSplash(false)} />;
+  }
+
   return (
     <>
-      <StatusBar style="auto" />
+      <StatusBar style="light" />
       <Stack screenOptions={{ headerShown: false }}>
         <Stack.Screen name="index" />
         <Stack.Screen name="(auth)" />
@@ -32,7 +50,7 @@ function AppContent() {
         visible={toastVisible}
         message={toastMessage}
         onDismiss={() => setToastVisible(false)}
-        actionText="Rejoindre"
+        actionText="OK"
         onAction={() => setToastVisible(false)}
       />
     </>

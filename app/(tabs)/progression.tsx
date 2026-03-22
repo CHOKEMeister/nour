@@ -1,19 +1,30 @@
-import React, { useState, useEffect } from 'react';
-import { ScrollView, View, Text, StyleSheet, TouchableOpacity, Image, Animated, Dimensions } from 'react-native';
+import React, { useEffect, useRef } from 'react';
+import { ScrollView, View, Text, StyleSheet, TouchableOpacity, Animated, Dimensions } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
-import { ChevronLeft, Star, Trophy, Target, Map, Lock } from 'lucide-react-native';
-import { LinearGradient } from 'expo-linear-gradient';
+import { ChevronLeft, Star, Trophy, Target, Lock } from 'lucide-react-native';
+import { useData } from '../../context/DataContext';
+import { darkTheme, spacing, radius, fontSize as fs, fontWeight as fw, shadows } from '../../constants/theme';
+import { useAnimatedMount } from '../../lib/utils/animations';
 
 const { width } = Dimensions.get('window');
 
 export default function ProgressionScreen() {
   const router = useRouter();
-  const [xp, setXp] = useState(1250);
-  const [level, setLevel] = useState(5);
+  const { currentUser, getStreak, quranCompletion, journalEntries } = useData();
+  const streak = getStreak(currentUser.id);
+  const quranPercent = Math.round(quranCompletion(currentUser.id));
 
-  // Mock Mandala animation
-  const spinValue = new Animated.Value(0);
+  const headerAnim = useAnimatedMount(500, 0, 20);
+
+  // Dynamic XP based on real data
+  const baseXp = streak.currentDays * 50 + quranPercent * 20 + journalEntries.length * 30;
+  const level = Math.floor(baseXp / 500) + 1;
+  const xpInLevel = baseXp % 500;
+  const xpProgress = Math.min(100, (xpInLevel / 500) * 100);
+
+  // Mandala animation
+  const spinValue = useRef(new Animated.Value(0)).current;
   useEffect(() => {
     Animated.loop(
       Animated.timing(spinValue, {
@@ -30,25 +41,31 @@ export default function ProgressionScreen() {
   });
 
   const quests = [
-    { id: 1, title: "Vallée de l'Intention", status: "completed", icon: "🌱" },
-    { id: 2, title: "Montagne de la Foi", status: "current", icon: "⛰️" },
-    { id: 3, title: "Océan du Savoir", status: "locked", icon: "🌊" },
-    { id: 4, title: "Ciel de la Sagesse", status: "locked", icon: "✨" },
+    { id: 1, title: "Vallée de l'Intention", status: streak.currentDays >= 1 ? "completed" : "current", icon: "🌱" },
+    { id: 2, title: "Montagne de la Foi", status: streak.currentDays >= 7 ? "completed" : streak.currentDays >= 1 ? "current" : "locked", icon: "⛰️" },
+    { id: 3, title: "Océan du Savoir", status: streak.currentDays >= 30 ? "completed" : streak.currentDays >= 7 ? "current" : "locked", icon: "🌊" },
+    { id: 4, title: "Ciel de la Sagesse", status: streak.currentDays >= 100 ? "completed" : streak.currentDays >= 30 ? "current" : "locked", icon: "✨" },
+  ];
+
+  const stats = [
+    { value: level, label: 'Niveau', icon: Trophy, colors: ['#F59E0B', '#D97706'] as const },
+    { value: streak.currentDays, label: 'Jours', icon: Target, colors: ['#10B981', '#059669'] as const },
+    { value: `${quranPercent}%`, label: 'Quran', icon: Star, colors: ['#6366F1', '#4F46E5'] as const },
   ];
 
   return (
     <SafeAreaView style={styles.container}>
       <View style={styles.header}>
         <TouchableOpacity onPress={() => router.back()} style={styles.backButton}>
-          <ChevronLeft size={24} color="#1E293B" />
+          <ChevronLeft size={24} color={darkTheme.text} />
         </TouchableOpacity>
-        <Text style={styles.headerTitle}>Dojo Spirituel</Text>
+        <Text style={styles.headerTitle}>🏯 Dojo Spirituel</Text>
         <View style={{ width: 40 }} />
       </View>
 
       <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
-        {/* Avatar Mandala Section */}
-        <View style={styles.avatarSection}>
+        {/* Avatar Mandala */}
+        <Animated.View style={[styles.avatarSection, headerAnim.style]}>
           <View style={styles.mandalaContainer}>
             <Animated.View style={[styles.mandalaRing, { transform: [{ rotate: spin }] }]}>
               <View style={styles.mandalaInner} />
@@ -58,42 +75,30 @@ export default function ProgressionScreen() {
               <Text style={styles.avatarLabel}>NIVEAU</Text>
             </View>
           </View>
-          <Text style={styles.xpText}>{xp} XP / 2000 XP</Text>
+          <Text style={styles.xpText}>{xpInLevel} XP / 500 XP</Text>
           <View style={styles.xpBar}>
-            <View style={[styles.xpFill, { width: '62%' }]} />
+            <View style={[styles.xpFill, { width: `${xpProgress}%` }]} />
           </View>
-        </View>
+        </Animated.View>
 
-        {/* Stats Grid */}
+        {/* Stats */}
         <View style={styles.statsGrid}>
-          <View style={styles.statCard}>
-            <View style={[styles.statIcon, { backgroundColor: '#FEF3C7' }]}>
-              <Trophy size={20} color="#D97706" />
+          {stats.map((stat, i) => (
+            <View key={i} style={styles.statCard}>
+              <View style={[styles.statIconBg, { backgroundColor: `${stat.colors[0]}15` }]}>
+                <stat.icon size={20} color={stat.colors[0]} />
+              </View>
+              <Text style={styles.statValue}>{stat.value}</Text>
+              <Text style={styles.statLabel}>{stat.label}</Text>
             </View>
-            <Text style={styles.statValue}>12</Text>
-            <Text style={styles.statLabel}>Badges</Text>
-          </View>
-          <View style={styles.statCard}>
-            <View style={[styles.statIcon, { backgroundColor: '#DCFCE7' }]}>
-              <Target size={20} color="#166534" />
-            </View>
-            <Text style={styles.statValue}>45</Text>
-            <Text style={styles.statLabel}>Jours</Text>
-          </View>
-          <View style={styles.statCard}>
-            <View style={[styles.statIcon, { backgroundColor: '#DBEAFE' }]}>
-              <Star size={20} color="#1E40AF" />
-            </View>
-            <Text style={styles.statValue}>Top 5%</Text>
-            <Text style={styles.statLabel}>Rang</Text>
-          </View>
+          ))}
         </View>
 
         {/* Quest Map */}
-        <Text style={styles.sectionTitle}>Votre Voyage</Text>
+        <Text style={styles.sectionTitle}>🗺️ Votre Voyage</Text>
         <View style={styles.questMap}>
           <View style={styles.mapLine} />
-          {quests.map((quest, index) => (
+          {quests.map((quest) => (
             <View key={quest.id} style={styles.questItem}>
               <View style={[
                 styles.questNode,
@@ -102,7 +107,7 @@ export default function ProgressionScreen() {
                 quest.status === 'locked' && styles.nodeLocked
               ]}>
                 {quest.status === 'locked' ? (
-                  <Lock size={16} color="#94A3B8" />
+                  <Lock size={16} color={darkTheme.textDim} />
                 ) : (
                   <Text style={styles.questIcon}>{quest.icon}</Text>
                 )}
@@ -113,18 +118,20 @@ export default function ProgressionScreen() {
                   quest.status === 'locked' && styles.textLocked
                 ]}>{quest.title}</Text>
                 <Text style={styles.questStatus}>
-                  {quest.status === 'completed' ? 'Complété' :
-                    quest.status === 'current' ? 'En cours' : 'Verrouillé'}
+                  {quest.status === 'completed' ? '✅ Complété' :
+                    quest.status === 'current' ? '🔥 En cours' : '🔒 Verrouillé'}
                 </Text>
               </View>
               {quest.status === 'current' && (
-                <TouchableOpacity style={styles.playButton}>
-                  <Text style={styles.playButtonText}>Continuer</Text>
-                </TouchableOpacity>
+                <View style={styles.currentBadge}>
+                  <Text style={styles.currentBadgeText}>Continuer</Text>
+                </View>
               )}
             </View>
           ))}
         </View>
+
+        <View style={{ height: 80 }} />
       </ScrollView>
     </SafeAreaView>
   );
@@ -133,51 +140,50 @@ export default function ProgressionScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#F8FAFC',
+    backgroundColor: darkTheme.background,
   },
   header: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    padding: 20,
+    padding: spacing.xl,
   },
   backButton: {
     width: 40,
     height: 40,
     borderRadius: 20,
-    backgroundColor: '#FFFFFF',
+    backgroundColor: darkTheme.surface,
     alignItems: 'center',
     justifyContent: 'center',
     borderWidth: 1,
-    borderColor: '#F1F5F9',
+    borderColor: darkTheme.border,
   },
   headerTitle: {
-    fontSize: 20,
-    fontWeight: 'bold',
-    color: '#1E293B',
-    fontFamily: 'Outfit',
+    fontSize: fs.xl,
+    fontWeight: fw.bold,
+    color: darkTheme.text,
   },
   content: {
-    padding: 20,
+    padding: spacing.xl,
     paddingBottom: 40,
   },
   avatarSection: {
     alignItems: 'center',
-    marginBottom: 40,
+    marginBottom: spacing['3xl'],
   },
   mandalaContainer: {
     width: 200,
     height: 200,
     justifyContent: 'center',
     alignItems: 'center',
-    marginBottom: 20,
+    marginBottom: spacing.xl,
   },
   mandalaRing: {
     width: 200,
     height: 200,
     borderRadius: 100,
     borderWidth: 2,
-    borderColor: '#10B981',
+    borderColor: darkTheme.primary,
     borderStyle: 'dashed',
     position: 'absolute',
   },
@@ -185,9 +191,9 @@ const styles = StyleSheet.create({
     width: 160,
     height: 160,
     borderRadius: 80,
-    backgroundColor: '#F0FDF4',
+    backgroundColor: darkTheme.primaryBg,
     borderWidth: 1,
-    borderColor: '#DCFCE7',
+    borderColor: darkTheme.primaryBorder,
     position: 'absolute',
     top: 18,
     left: 18,
@@ -196,92 +202,87 @@ const styles = StyleSheet.create({
     width: 120,
     height: 120,
     borderRadius: 60,
-    backgroundColor: '#FFFFFF',
+    backgroundColor: darkTheme.surface,
     justifyContent: 'center',
     alignItems: 'center',
-    shadowColor: "#10B981",
+    shadowColor: darkTheme.primary,
     shadowOffset: { width: 0, height: 10 },
-    shadowOpacity: 0.2,
+    shadowOpacity: 0.3,
     shadowRadius: 20,
     elevation: 10,
+    borderWidth: 1,
+    borderColor: darkTheme.border,
   },
   avatarLevel: {
     fontSize: 48,
-    fontWeight: '800',
-    color: '#10B981',
-    fontFamily: 'Outfit',
+    fontWeight: fw.extrabold,
+    color: darkTheme.primary,
   },
   avatarLabel: {
-    fontSize: 12,
-    fontWeight: '700',
-    color: '#64748B',
+    fontSize: fs.xs,
+    fontWeight: fw.bold,
+    color: darkTheme.textMuted,
     letterSpacing: 1,
   },
   xpText: {
-    fontSize: 14,
-    fontWeight: '600',
-    color: '#64748B',
-    marginBottom: 8,
+    fontSize: fs.sm,
+    fontWeight: fw.semibold,
+    color: darkTheme.textMuted,
+    marginBottom: spacing.sm,
   },
   xpBar: {
     width: '80%',
     height: 8,
-    backgroundColor: '#E2E8F0',
+    backgroundColor: darkTheme.glass,
     borderRadius: 4,
     overflow: 'hidden',
   },
   xpFill: {
     height: '100%',
-    backgroundColor: '#10B981',
+    backgroundColor: darkTheme.primary,
     borderRadius: 4,
   },
   statsGrid: {
     flexDirection: 'row',
-    gap: 12,
-    marginBottom: 40,
+    gap: spacing.md,
+    marginBottom: spacing['3xl'],
   },
   statCard: {
     flex: 1,
-    backgroundColor: '#FFFFFF',
-    padding: 16,
-    borderRadius: 20,
+    backgroundColor: darkTheme.surface,
+    padding: spacing.lg,
+    borderRadius: radius.xl,
     alignItems: 'center',
     borderWidth: 1,
-    borderColor: '#F1F5F9',
-    shadowColor: "#000",
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.05,
-    shadowRadius: 12,
-    elevation: 2,
+    borderColor: darkTheme.border,
   },
-  statIcon: {
+  statIconBg: {
     width: 40,
     height: 40,
-    borderRadius: 12,
+    borderRadius: radius.lg,
     alignItems: 'center',
     justifyContent: 'center',
-    marginBottom: 8,
+    marginBottom: spacing.sm,
   },
   statValue: {
-    fontSize: 20,
-    fontWeight: 'bold',
-    color: '#1E293B',
+    fontSize: fs.xl,
+    fontWeight: fw.bold,
+    color: darkTheme.text,
     marginBottom: 2,
   },
   statLabel: {
-    fontSize: 12,
-    color: '#64748B',
+    fontSize: fs.xs,
+    color: darkTheme.textMuted,
   },
   sectionTitle: {
-    fontSize: 20,
-    fontWeight: '700',
-    color: '#1E293B',
-    marginBottom: 20,
-    fontFamily: 'Outfit',
+    fontSize: fs.xl,
+    fontWeight: fw.bold,
+    color: darkTheme.text,
+    marginBottom: spacing.xl,
   },
   questMap: {
     position: 'relative',
-    paddingLeft: 20,
+    paddingLeft: spacing.xl,
   },
   mapLine: {
     position: 'absolute',
@@ -289,42 +290,42 @@ const styles = StyleSheet.create({
     top: 24,
     bottom: 24,
     width: 2,
-    backgroundColor: '#E2E8F0',
+    backgroundColor: darkTheme.border,
   },
   questItem: {
     flexDirection: 'row',
     alignItems: 'center',
-    marginBottom: 32,
-    gap: 16,
+    marginBottom: spacing['2xl'],
+    gap: spacing.lg,
   },
   questNode: {
     width: 48,
     height: 48,
     borderRadius: 24,
-    backgroundColor: '#FFFFFF',
+    backgroundColor: darkTheme.surface,
     alignItems: 'center',
     justifyContent: 'center',
     borderWidth: 2,
-    borderColor: '#E2E8F0',
+    borderColor: darkTheme.border,
     zIndex: 1,
   },
   nodeCompleted: {
-    backgroundColor: '#10B981',
-    borderColor: '#10B981',
+    backgroundColor: darkTheme.primary,
+    borderColor: darkTheme.primary,
   },
   nodeCurrent: {
-    backgroundColor: '#FFFFFF',
+    backgroundColor: darkTheme.surface,
     borderColor: '#F59E0B',
     borderWidth: 3,
-    shadowColor: "#F59E0B",
+    shadowColor: '#F59E0B',
     shadowOffset: { width: 0, height: 0 },
-    shadowOpacity: 0.4,
+    shadowOpacity: 0.5,
     shadowRadius: 10,
     elevation: 5,
   },
   nodeLocked: {
-    backgroundColor: '#F1F5F9',
-    borderColor: '#E2E8F0',
+    backgroundColor: darkTheme.glass,
+    borderColor: darkTheme.border,
   },
   questIcon: {
     fontSize: 20,
@@ -333,27 +334,27 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   questTitle: {
-    fontSize: 16,
-    fontWeight: '700',
-    color: '#1E293B',
+    fontSize: fs.base,
+    fontWeight: fw.bold,
+    color: darkTheme.text,
     marginBottom: 2,
   },
   textLocked: {
-    color: '#94A3B8',
+    color: darkTheme.textDim,
   },
   questStatus: {
-    fontSize: 12,
-    color: '#64748B',
+    fontSize: fs.xs,
+    color: darkTheme.textMuted,
   },
-  playButton: {
+  currentBadge: {
     backgroundColor: '#F59E0B',
-    paddingHorizontal: 16,
-    paddingVertical: 8,
-    borderRadius: 100,
+    paddingHorizontal: spacing.lg,
+    paddingVertical: spacing.sm,
+    borderRadius: radius.full,
   },
-  playButtonText: {
+  currentBadgeText: {
     color: '#FFFFFF',
-    fontWeight: '700',
-    fontSize: 12,
+    fontWeight: fw.bold,
+    fontSize: fs.xs,
   },
 });

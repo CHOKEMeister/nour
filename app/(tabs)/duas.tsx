@@ -2,14 +2,24 @@ import React, { useState } from 'react';
 import { TouchableOpacity, StyleSheet, TextInput, View, Text, ScrollView } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
+import { LinearGradient } from 'expo-linear-gradient';
+import { Sparkles, Search } from 'lucide-react-native';
 import { DUAS_CATEGORIES, ALL_DUAS } from '../../constants/duas';
+import { darkTheme, spacing, radius, fontSize as fs, fontWeight as fw } from '../../constants/theme';
+import ImmersiveDuaReader from '../../components/ImmersiveDuaReader';
 
 export default function DuasScreen() {
     const [search, setSearch] = useState('');
+    const [showImmersive, setShowImmersive] = useState(false);
+    const [selectedCategoryForImmersive, setSelectedCategoryForImmersive] = useState<string | undefined>();
     const router = useRouter();
 
-    // Popular duas (first 3)
     const popularDuas = ALL_DUAS.slice(0, 3);
+
+    const handleImmersiveForCategory = (categoryId: string) => {
+        setSelectedCategoryForImmersive(categoryId);
+        setShowImmersive(true);
+    };
 
     return (
         <SafeAreaView style={styles.container} edges={['top']}>
@@ -25,50 +35,64 @@ export default function DuasScreen() {
 
             <View style={styles.searchContainer}>
                 <View style={styles.searchBar}>
-                    <Text style={styles.searchIcon}>🔍</Text>
+                    <Search size={18} color={darkTheme.textMuted} />
                     <TextInput
                         style={styles.searchInput}
                         placeholder="Rechercher une invocation..."
-                        placeholderTextColor="#94A3B8"
+                        placeholderTextColor={darkTheme.textMuted}
                         value={search}
                         onChangeText={setSearch}
                     />
                 </View>
             </View>
 
-            <ScrollView
-                showsVerticalScrollIndicator={false}
-                contentContainerStyle={styles.scrollContent}
-            >
+            <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.scrollContent}>
                 {/* Categories */}
                 <View style={styles.section}>
                     <Text style={styles.sectionTitle}>Catégories</Text>
                     <View style={styles.categoriesGrid}>
                         {DUAS_CATEGORIES.map(cat => (
-                            <TouchableOpacity
-                                key={cat.id}
-                                style={styles.categoryCard}
-                                activeOpacity={0.7}
-                                onPress={() => router.push(`/duas-category/${cat.id}` as any)}
-                            >
-                                <View style={styles.categoryIconBg}>
-                                    <Text style={styles.categoryIcon}>{cat.icon}</Text>
-                                </View>
-                                <Text style={styles.categoryName}>{cat.name}</Text>
-                                <Text style={styles.categoryCount}>{cat.count} duas</Text>
-                            </TouchableOpacity>
+                            <View key={cat.id} style={styles.categoryCardWrapper}>
+                                <TouchableOpacity
+                                    activeOpacity={0.8}
+                                    onPress={() => router.push(`/duas-category/${cat.id}` as any)}
+                                >
+                                    <LinearGradient
+                                        colors={(cat.gradient as any) || ['#334155', '#1E293B']}
+                                        start={{ x: 0, y: 0 }}
+                                        end={{ x: 1, y: 1 }}
+                                        style={styles.categoryCard}
+                                    >
+                                        <View style={styles.categoryIconBg}>
+                                            <Text style={styles.categoryIcon}>{cat.icon}</Text>
+                                        </View>
+                                        <Text style={styles.categoryName}>{cat.name}</Text>
+                                        <Text style={styles.categoryCount}>{cat.count} duas</Text>
+
+                                        <TouchableOpacity
+                                            style={styles.immersiveButtonSmall}
+                                            onPress={(e) => {
+                                                e.stopPropagation();
+                                                handleImmersiveForCategory(cat.id);
+                                            }}
+                                        >
+                                            <Sparkles size={14} color="#FFFFFF" />
+                                        </TouchableOpacity>
+                                    </LinearGradient>
+                                </TouchableOpacity>
+                            </View>
                         ))}
                     </View>
                 </View>
 
-                {/* Featured Duas */}
+                {/* Popular Duas */}
                 <View style={styles.section}>
                     <Text style={styles.sectionTitle}>Duas Populaires</Text>
                     {popularDuas.map(dua => (
                         <TouchableOpacity
                             key={dua.id}
                             style={styles.duaCard}
-                            activeOpacity={0.7}
+                            activeOpacity={0.8}
                             onPress={() => router.push(`/dua/${dua.id}` as any)}
                         >
                             <View style={styles.duaHeader}>
@@ -92,6 +116,12 @@ export default function DuasScreen() {
                     ))}
                 </View>
             </ScrollView>
+
+            <ImmersiveDuaReader
+                visible={showImmersive}
+                onClose={() => setShowImmersive(false)}
+                categoryId={selectedCategoryForImmersive}
+            />
         </SafeAreaView>
     );
 }
@@ -99,31 +129,31 @@ export default function DuasScreen() {
 const styles = StyleSheet.create({
     container: {
         flex: 1,
-        backgroundColor: '#F8FAFC',
+        backgroundColor: darkTheme.background,
     },
     header: {
         flexDirection: 'row',
         justifyContent: 'space-between',
         alignItems: 'center',
-        padding: 24,
-        paddingBottom: 16,
+        padding: spacing.xl,
+        paddingBottom: spacing.lg,
     },
     headerTitle: {
         fontSize: 28,
-        fontWeight: '800',
-        color: '#1E293B',
+        fontWeight: fw.extrabold,
+        color: darkTheme.text,
         marginBottom: 4,
     },
     headerSubtitle: {
-        fontSize: 14,
-        color: '#64748B',
-        fontWeight: '500',
+        fontSize: fs.sm,
+        color: darkTheme.textMuted,
+        fontWeight: fw.medium,
     },
     headerIconContainer: {
         width: 48,
         height: 48,
-        borderRadius: 16,
-        backgroundColor: '#F0FDF4',
+        borderRadius: radius.xl,
+        backgroundColor: darkTheme.glass,
         justifyContent: 'center',
         alignItems: 'center',
     },
@@ -131,119 +161,101 @@ const styles = StyleSheet.create({
         fontSize: 24,
     },
     searchContainer: {
-        paddingHorizontal: 24,
-        marginBottom: 20,
+        paddingHorizontal: spacing.xl,
+        marginBottom: spacing.lg,
     },
     searchBar: {
         flexDirection: 'row',
         alignItems: 'center',
-        backgroundColor: '#FFFFFF',
-        borderRadius: 16,
-        paddingHorizontal: 16,
+        backgroundColor: darkTheme.glass,
+        borderRadius: radius.xl,
+        paddingHorizontal: spacing.lg,
         height: 52,
-        shadowColor: '#000',
-        shadowOffset: { width: 0, height: 2 },
-        shadowOpacity: 0.05,
-        shadowRadius: 8,
-        elevation: 2,
         borderWidth: 1,
-        borderColor: '#F1F5F9',
-    },
-    searchIcon: {
-        fontSize: 18,
-        marginRight: 12,
-        opacity: 0.5,
+        borderColor: darkTheme.border,
+        gap: spacing.md,
     },
     searchInput: {
         flex: 1,
-        fontSize: 16,
-        color: '#1E293B',
+        fontSize: fs.base,
+        color: darkTheme.text,
         height: '100%',
     },
     scrollContent: {
         paddingBottom: 100,
     },
     section: {
-        paddingVertical: 16,
+        paddingVertical: spacing.lg,
     },
     sectionTitle: {
-        fontSize: 18,
-        fontWeight: '700',
-        color: '#1E293B',
-        paddingHorizontal: 24,
-        marginBottom: 16,
+        fontSize: fs.lg,
+        fontWeight: fw.bold,
+        color: darkTheme.text,
+        paddingHorizontal: spacing.xl,
+        marginBottom: spacing.lg,
     },
     categoriesGrid: {
         flexDirection: 'row',
         flexWrap: 'wrap',
-        paddingHorizontal: 20,
-        gap: 12,
+        paddingHorizontal: spacing.lg,
+        gap: spacing.md,
+    },
+    categoryCardWrapper: {
+        width: '31%',
     },
     categoryCard: {
-        width: '31%',
-        backgroundColor: '#FFFFFF',
-        padding: 16,
-        borderRadius: 20,
+        padding: spacing.lg,
+        borderRadius: radius['2xl'],
         alignItems: 'center',
-        shadowColor: '#000',
-        shadowOffset: { width: 0, height: 2 },
-        shadowOpacity: 0.03,
-        shadowRadius: 8,
-        elevation: 2,
-        borderWidth: 1,
-        borderColor: '#F1F5F9',
+        minHeight: 120,
+        justifyContent: 'center',
     },
     categoryIconBg: {
-        width: 48,
-        height: 48,
-        borderRadius: 16,
-        backgroundColor: '#F8FAFC',
+        width: 52,
+        height: 52,
+        borderRadius: radius.xl,
+        backgroundColor: 'rgba(255,255,255,0.2)',
         justifyContent: 'center',
         alignItems: 'center',
-        marginBottom: 12,
+        marginBottom: spacing.md,
     },
     categoryIcon: {
-        fontSize: 24,
+        fontSize: 28,
     },
     categoryName: {
-        fontSize: 12,
-        fontWeight: '700',
-        color: '#334155',
+        fontSize: 13,
+        fontWeight: fw.bold,
+        color: '#FFFFFF',
         textAlign: 'center',
         marginBottom: 4,
     },
     categoryCount: {
-        fontSize: 10,
-        color: '#94A3B8',
-        fontWeight: '600',
+        fontSize: 11,
+        color: 'rgba(255,255,255,0.8)',
+        fontWeight: fw.semibold,
     },
     duaCard: {
-        backgroundColor: '#FFFFFF',
-        padding: 20,
-        borderRadius: 20,
-        marginHorizontal: 24,
-        marginBottom: 12,
-        shadowColor: '#000',
-        shadowOffset: { width: 0, height: 2 },
-        shadowOpacity: 0.03,
-        shadowRadius: 8,
-        elevation: 2,
+        backgroundColor: darkTheme.glass,
+        padding: spacing.lg,
+        borderRadius: radius['2xl'],
+        marginHorizontal: spacing.xl,
+        marginBottom: spacing.md,
         borderWidth: 1,
-        borderColor: '#F1F5F9',
+        borderColor: darkTheme.border,
     },
     duaHeader: {
         flexDirection: 'row',
         alignItems: 'center',
-        marginBottom: 16,
+        marginBottom: spacing.lg,
     },
     duaIconContainer: {
         width: 40,
         height: 40,
-        borderRadius: 12,
-        backgroundColor: '#FFF7ED',
+        borderRadius: radius.lg,
+        backgroundColor: darkTheme.primaryBg,
         justifyContent: 'center',
         alignItems: 'center',
-        marginRight: 12,
+        marginRight: spacing.md,
     },
     duaIcon: {
         fontSize: 20,
@@ -252,37 +264,47 @@ const styles = StyleSheet.create({
         flex: 1,
     },
     duaTitle: {
-        fontSize: 16,
-        fontWeight: '700',
-        color: '#1E293B',
+        fontSize: fs.base,
+        fontWeight: fw.bold,
+        color: darkTheme.text,
         marginBottom: 2,
     },
     duaCategory: {
-        fontSize: 12,
-        color: '#F59E0B',
-        fontWeight: '600',
+        fontSize: fs.xs,
+        color: darkTheme.primary,
+        fontWeight: fw.semibold,
     },
     arrowContainer: {
         width: 32,
         height: 32,
         borderRadius: 16,
-        backgroundColor: '#F8FAFC',
+        backgroundColor: darkTheme.glass,
         justifyContent: 'center',
         alignItems: 'center',
     },
     arrow: {
         fontSize: 16,
-        color: '#94A3B8',
+        color: darkTheme.textMuted,
     },
     duaPreview: {
-        backgroundColor: '#F8FAFC',
-        padding: 12,
-        borderRadius: 12,
+        backgroundColor: darkTheme.glass,
+        padding: spacing.md,
+        borderRadius: radius.lg,
     },
     duaArabic: {
         fontSize: 18,
-        color: '#64748B',
+        color: darkTheme.textSecondary,
         textAlign: 'right',
-        fontFamily: 'serif',
+    },
+    immersiveButtonSmall: {
+        position: 'absolute',
+        top: 8,
+        right: 8,
+        width: 32,
+        height: 32,
+        borderRadius: 16,
+        backgroundColor: 'rgba(255,255,255,0.3)',
+        justifyContent: 'center',
+        alignItems: 'center',
     },
 });

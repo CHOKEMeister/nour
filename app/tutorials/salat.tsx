@@ -1,343 +1,347 @@
-import React, { useState } from 'react';
-import { ScrollView, View, Text, StyleSheet, TouchableOpacity, Image } from 'react-native';
+import React, { useState, useRef, useEffect } from 'react';
+import { ScrollView, View, Text, StyleSheet, TouchableOpacity, Animated, Dimensions } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
-import { ChevronLeft, ChevronRight, Check, Volume2 } from 'lucide-react-native';
+import { ChevronLeft, ChevronRight, Check, Volume2, BookOpen, Info, Play, Image as ImageIcon } from 'lucide-react-native';
 import { LinearGradient } from 'expo-linear-gradient';
+import { darkTheme, spacing, radius, fontSize as fs, fontWeight as fw } from '../../constants/theme';
+import { PRAYER_POSITIONS, POST_PRAYER_DHIKR, type PrayerPosition, type Recitation } from '../../constants/prayer-recitations';
+import { AnimatedPrayerStep } from '../../components/learn/AnimatedPrayerStep';
+
+const { width } = Dimensions.get('window');
 
 export default function SalatScreen() {
     const router = useRouter();
     const [currentStep, setCurrentStep] = useState(0);
+    const [expandedRecitation, setExpandedRecitation] = useState<string | null>(null);
+    const [showDhikr, setShowDhikr] = useState(false);
+    const [showVideo, setShowVideo] = useState(false);
+    const fadeAnim = useRef(new Animated.Value(1)).current;
+    const slideAnim = useRef(new Animated.Value(0)).current;
 
-    const steps = [
-        {
-            id: 1,
-            title: "Takbir Al-Ihram",
-            description: "Levez les mains à hauteur des oreilles et dites 'Allahu Akbar' (Allah est le plus Grand).",
-            arabic: "الله أكبر",
-            image: "https://example.com/salat-1.png"
-        },
-        {
-            id: 2,
-            title: "Al-Qiyam (Debout)",
-            description: "Placez la main droite sur la main gauche sur la poitrine. Récitez la Sourate Al-Fatiha.",
-            arabic: "بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ...",
-            image: "https://example.com/salat-2.png"
-        },
-        {
-            id: 3,
-            title: "Ruku (Inclinaison)",
-            description: "Inclinez-vous en disant 'Allahu Akbar'. Les mains sur les genoux, dos droit. Dites 3 fois 'Subhana Rabbiyal Azim'.",
-            arabic: "سُبْحَانَ رَبِّيَ الْعَظِيمِ",
-            image: "https://example.com/salat-3.png"
-        },
-        {
-            id: 4,
-            title: "I'tidal (Redressement)",
-            description: "Redressez-vous en disant 'Sami Allahu liman hamidah'. Puis 'Rabbana walakal hamd'.",
-            arabic: "سَمِعَ اللَّهُ لِمَنْ حَمِدَهُ",
-            image: "https://example.com/salat-4.png"
-        },
-        {
-            id: 5,
-            title: "Sujud (Prosternation)",
-            description: "Prosternez-vous (front, nez, mains, genoux, orteils au sol) en disant 'Allahu Akbar'. Dites 3 fois 'Subhana Rabbiyal A'la'.",
-            arabic: "سُبْحَانَ رَبِّيَ الأَعْلَى",
-            image: "https://example.com/salat-5.png"
-        },
-        {
-            id: 6,
-            title: "Jalsa (Assis)",
-            description: "Asseyez-vous entre les deux prosternations en disant 'Allahu Akbar'. Dites 'Rabbighfir li'.",
-            arabic: "رَبِّ اغْفِرْ لِي",
-            image: "https://example.com/salat-6.png"
-        },
-        {
-            id: 7,
-            title: "Tashahhud",
-            description: "Assis à la fin de la prière, récitez le Tashahhud et la prière sur le Prophète (Salat Ibrahimiyya).",
-            arabic: "التَّحِيَّاتُ لِلَّهِ...",
-            image: "https://example.com/salat-7.png"
-        },
-        {
-            id: 8,
-            title: "Taslim (Salutations)",
-            description: "Tournez la tête à droite puis à gauche en disant 'Assalamu alaykum wa rahmatullah'.",
-            arabic: "السَّلَامُ عَلَيْكُمْ وَرَحْمَةُ اللَّهِ",
-            image: "https://example.com/salat-8.png"
-        }
-    ];
+    const position = PRAYER_POSITIONS[currentStep];
+
+    const animateTransition = (direction: 'next' | 'prev') => {
+        Animated.parallel([
+            Animated.timing(fadeAnim, { toValue: 0, duration: 150, useNativeDriver: true }),
+            Animated.timing(slideAnim, { toValue: direction === 'next' ? -30 : 30, duration: 150, useNativeDriver: true }),
+        ]).start(() => {
+            setCurrentStep(prev => direction === 'next' ? prev + 1 : prev - 1);
+            slideAnim.setValue(direction === 'next' ? 30 : -30);
+            Animated.parallel([
+                Animated.timing(fadeAnim, { toValue: 1, duration: 200, useNativeDriver: true }),
+                Animated.timing(slideAnim, { toValue: 0, duration: 200, useNativeDriver: true }),
+            ]).start();
+        });
+    };
 
     const handleNext = () => {
-        if (currentStep < steps.length - 1) {
-            setCurrentStep(currentStep + 1);
+        if (currentStep < PRAYER_POSITIONS.length - 1) {
+            animateTransition('next');
         } else {
-            router.back();
+            setShowDhikr(true);
         }
     };
 
     const handlePrev = () => {
-        if (currentStep > 0) {
-            setCurrentStep(currentStep - 1);
+        if (showDhikr) {
+            setShowDhikr(false);
+        } else if (currentStep > 0) {
+            animateTransition('prev');
         }
     };
 
-    return (
-        <SafeAreaView style={styles.container}>
-            <View style={styles.header}>
-                <TouchableOpacity onPress={() => router.back()} style={styles.backButton}>
-                    <ChevronLeft size={24} color="#1E293B" />
-                </TouchableOpacity>
-                <Text style={styles.headerTitle}>La Salat</Text>
-                <View style={{ width: 40 }} />
-            </View>
+    const toggleRecitation = (id: string) => {
+        setExpandedRecitation(prev => prev === id ? null : id);
+    };
 
-            <View style={styles.content}>
+    if (showDhikr) {
+        return (
+            <LinearGradient colors={[darkTheme.background, '#0C1B2A']} style={styles.gradient}>
+                <SafeAreaView style={styles.container} edges={['top', 'bottom']}>
+                    <View style={styles.header}>
+                        <TouchableOpacity onPress={handlePrev} style={styles.backBtn}>
+                            <ChevronLeft size={22} color={darkTheme.text} />
+                        </TouchableOpacity>
+                        <Text style={styles.headerTitle}>Dhikr après la prière</Text>
+                        <View style={{ width: 40 }} />
+                    </View>
+                    <ScrollView style={styles.scrollContent} contentContainerStyle={styles.scrollPadding}>
+                        <Text style={styles.dhikrIntro}>
+                            Après le taslim, récitez ces invocations pour compléter votre prière :
+                        </Text>
+                        {POST_PRAYER_DHIKR.map((dhikr, index) => (
+                            <View key={dhikr.id} style={styles.dhikrCard}>
+                                <View style={styles.dhikrHeader}>
+                                    <View style={styles.dhikrBadge}>
+                                        <Text style={styles.dhikrBadgeText}>×{dhikr.repeat}</Text>
+                                    </View>
+                                    <Text style={styles.dhikrTranslit}>{dhikr.transliteration}</Text>
+                                </View>
+                                <Text style={styles.dhikrArabic}>{dhikr.arabic}</Text>
+                                <Text style={styles.dhikrTranslation}>{dhikr.translation}</Text>
+                                {dhikr.merit && (
+                                    <View style={styles.meritBanner}>
+                                        <Info size={14} color="#F59E0B" />
+                                        <Text style={styles.meritText}>{dhikr.merit}</Text>
+                                    </View>
+                                )}
+                            </View>
+                        ))}
+                    </ScrollView>
+                    <View style={styles.navigation}>
+                        <TouchableOpacity style={styles.finishBtn} onPress={() => router.back()}>
+                            <Text style={styles.finishBtnText}>✅ Terminé</Text>
+                        </TouchableOpacity>
+                    </View>
+                </SafeAreaView>
+            </LinearGradient>
+        );
+    }
+
+    return (
+        <LinearGradient colors={[darkTheme.background, '#0C1B2A']} style={styles.gradient}>
+            <SafeAreaView style={styles.container} edges={['top', 'bottom']}>
+                {/* Header */}
+                <View style={styles.header}>
+                    <TouchableOpacity onPress={() => router.back()} style={styles.backBtn}>
+                        <ChevronLeft size={22} color={darkTheme.text} />
+                    </TouchableOpacity>
+                    <Text style={styles.headerTitle}>La Salat — Guide Immersif</Text>
+                    <View style={{ width: 40 }} />
+                </View>
+
                 {/* Progress Bar */}
                 <View style={styles.progressContainer}>
-                    {steps.map((_, index) => (
+                    {PRAYER_POSITIONS.map((_, index) => (
                         <View
                             key={index}
                             style={[
-                                styles.progressDot,
-                                index <= currentStep ? styles.progressDotActive : styles.progressDotInactive
+                                styles.progressSegment,
+                                index <= currentStep ? styles.progressActive : styles.progressInactive,
                             ]}
                         />
                     ))}
                 </View>
 
-                {/* Step Card */}
-                <View style={styles.stepCard}>
-                    <View style={styles.imageContainer}>
-                        <View style={styles.imagePlaceholder}>
-                            <Text style={styles.placeholderIcon}>🤲</Text>
-                        </View>
-                    </View>
+                <Animated.ScrollView
+                    style={[styles.scrollContent, { opacity: fadeAnim, transform: [{ translateX: slideAnim }] }]}
+                    contentContainerStyle={styles.scrollPadding}
+                >
+                    {/* Position Card */}
+                    <View style={styles.positionCard}>
+                        {/* Video / Emoji Toggle */}
+                        {position.video && (
+                            <TouchableOpacity
+                                style={styles.videoToggle}
+                                onPress={() => setShowVideo(!showVideo)}
+                            >
+                                {showVideo ? (
+                                    <>
+                                        <Text style={styles.videoToggleText}>Voir l'illustration</Text>
+                                    </>
+                                ) : (
+                                    <>
+                                        <Play size={16} color="#FFF" fill="#FFF" />
+                                        <Text style={styles.videoToggleText}>Voir la vidéo</Text>
+                                    </>
+                                )}
+                            </TouchableOpacity>
+                        )}
 
-                    <View style={styles.textContainer}>
-                        <View style={styles.stepBadge}>
-                            <Text style={styles.stepBadgeText}>ÉTAPE {currentStep + 1}/{steps.length}</Text>
-                        </View>
-                        <Text style={styles.stepTitle}>{steps[currentStep].title}</Text>
+                        import {AnimatedPrayerStep} from '../../components/learn/AnimatedPrayerStep';
 
-                        {steps[currentStep].arabic && (
-                            <View style={styles.arabicContainer}>
-                                <Text style={styles.arabicText}>{steps[currentStep].arabic}</Text>
-                                <TouchableOpacity style={styles.audioButton}>
-                                    <Volume2 size={20} color="#10B981" />
-                                </TouchableOpacity>
+                        // ... (inside component)
+
+                        {showVideo && position.video ? (
+                            <View style={styles.videoContainer}>
+                                <AnimatedPrayerStep source={position.video} style={styles.videoPlayer} />
+                            </View>
+                        ) : (
+                            /* Emoji Hero */
+                            <View style={styles.emojiHero}>
+                                <Text style={styles.emojiText}>{position.emoji}</Text>
                             </View>
                         )}
 
-                        <Text style={styles.stepDescription}>{steps[currentStep].description}</Text>
-                    </View>
-                </View>
+                        {/* Step badge */}
+                        <View style={styles.stepBadge}>
+                            <Text style={styles.stepBadgeText}>
+                                ÉTAPE {currentStep + 1}/{PRAYER_POSITIONS.length}
+                            </Text>
+                        </View>
 
-                {/* Navigation Buttons */}
+                        {/* Position name */}
+                        <Text style={styles.positionName}>{position.name}</Text>
+                        <Text style={styles.positionArabicName}>{position.arabicName}</Text>
+                        <Text style={styles.positionDesc}>{position.description}</Text>
+                    </View>
+
+                    {/* Recitations */}
+                    {position.recitations.length > 0 && (
+                        <View style={styles.recitationsSection}>
+                            <View style={styles.sectionHeader}>
+                                <BookOpen size={18} color={darkTheme.primary} />
+                                <Text style={styles.sectionTitle}>Récitations</Text>
+                            </View>
+                            {position.recitations.map((rec) => (
+                                <TouchableOpacity
+                                    key={rec.id}
+                                    style={[
+                                        styles.recitationCard,
+                                        expandedRecitation === rec.id && styles.recitationCardExpanded,
+                                    ]}
+                                    onPress={() => toggleRecitation(rec.id)}
+                                    activeOpacity={0.8}
+                                >
+                                    {rec.context && (
+                                        <Text style={styles.recContext}>{rec.context}</Text>
+                                    )}
+                                    <Text style={styles.recArabic}>{rec.arabic}</Text>
+
+                                    {expandedRecitation === rec.id && (
+                                        <View style={styles.recExpanded}>
+                                            <Text style={styles.recTranslit}>{rec.transliteration}</Text>
+                                            <View style={styles.recDivider} />
+                                            <Text style={styles.recTranslation}>{rec.translation}</Text>
+                                            {rec.repeat && rec.repeat > 1 && (
+                                                <View style={styles.repeatBadge}>
+                                                    <Text style={styles.repeatText}>×{rec.repeat} fois</Text>
+                                                </View>
+                                            )}
+                                        </View>
+                                    )}
+
+                                    {expandedRecitation !== rec.id && (
+                                        <Text style={styles.recTranslitPreview}>{rec.transliteration}</Text>
+                                    )}
+                                </TouchableOpacity>
+                            ))}
+                        </View>
+                    )}
+
+                    {/* Tips */}
+                    {position.tips && position.tips.length > 0 && (
+                        <View style={styles.tipsSection}>
+                            <Text style={styles.tipsTitle}>💡 Conseils</Text>
+                            {position.tips.map((tip, i) => (
+                                <View key={i} style={styles.tipRow}>
+                                    <View style={styles.tipDot} />
+                                    <Text style={styles.tipText}>{tip}</Text>
+                                </View>
+                            ))}
+                        </View>
+                    )}
+                </Animated.ScrollView>
+
+                {/* Navigation */}
                 <View style={styles.navigation}>
                     <TouchableOpacity
-                        style={[styles.navButton, styles.prevButton, currentStep === 0 && styles.disabledButton]}
+                        style={[styles.navBtn, styles.prevBtn, currentStep === 0 && styles.navBtnDisabled]}
                         onPress={handlePrev}
                         disabled={currentStep === 0}
                     >
-                        <ChevronLeft size={24} color={currentStep === 0 ? "#CBD5E1" : "#1E293B"} />
+                        <ChevronLeft size={22} color={currentStep === 0 ? darkTheme.textMuted : darkTheme.text} />
                     </TouchableOpacity>
 
-                    <TouchableOpacity
-                        style={[styles.navButton, styles.nextButton]}
-                        onPress={handleNext}
-                    >
-                        {currentStep === steps.length - 1 ? (
+                    <View style={styles.navCenter}>
+                        <Text style={styles.navPosition}>{position.name}</Text>
+                    </View>
+
+                    <TouchableOpacity style={[styles.navBtn, styles.nextBtn]} onPress={handleNext}>
+                        {currentStep === PRAYER_POSITIONS.length - 1 ? (
                             <View style={styles.finishContent}>
-                                <Text style={styles.finishText}>Terminer</Text>
-                                <Check size={20} color="#FFFFFF" />
+                                <Text style={styles.dhikrBtnText}>Dhikr</Text>
+                                <ChevronRight size={18} color="#FFF" />
                             </View>
                         ) : (
-                            <ChevronRight size={24} color="#FFFFFF" />
+                            <ChevronRight size={22} color="#FFF" />
                         )}
                     </TouchableOpacity>
                 </View>
-            </View>
-        </SafeAreaView>
+            </SafeAreaView>
+        </LinearGradient>
     );
 }
 
 const styles = StyleSheet.create({
-    container: {
-        flex: 1,
-        backgroundColor: '#F8FAFC',
-    },
-    header: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        justifyContent: 'space-between',
-        padding: 20,
-    },
-    backButton: {
-        width: 40,
-        height: 40,
-        borderRadius: 20,
-        backgroundColor: '#FFFFFF',
-        alignItems: 'center',
-        justifyContent: 'center',
-        borderWidth: 1,
-        borderColor: '#F1F5F9',
-    },
-    headerTitle: {
-        fontSize: 20,
-        fontWeight: 'bold',
-        color: '#1E293B',
-        fontFamily: 'Outfit',
-    },
-    content: {
-        flex: 1,
-        padding: 20,
-        justifyContent: 'space-between',
-    },
-    progressContainer: {
-        flexDirection: 'row',
-        justifyContent: 'center',
-        gap: 6,
-        marginBottom: 32,
-    },
-    progressDot: {
-        height: 6,
-        borderRadius: 3,
-        flex: 1,
-    },
-    progressDotActive: {
-        backgroundColor: '#10B981',
-    },
-    progressDotInactive: {
-        backgroundColor: '#E2E8F0',
-    },
-    stepCard: {
-        flex: 1,
-        backgroundColor: '#FFFFFF',
-        borderRadius: 32,
-        padding: 24,
-        marginBottom: 32,
-        borderWidth: 1,
-        borderColor: '#F1F5F9',
-        shadowColor: "#000",
-        shadowOffset: { width: 0, height: 10 },
-        shadowOpacity: 0.05,
-        shadowRadius: 20,
-        elevation: 5,
-    },
-    imageContainer: {
-        height: '40%',
-        marginBottom: 24,
-        alignItems: 'center',
-        justifyContent: 'center',
-    },
-    imagePlaceholder: {
-        width: 180,
-        height: 180,
-        borderRadius: 90,
-        backgroundColor: '#F0FDF4',
-        alignItems: 'center',
-        justifyContent: 'center',
-        borderWidth: 8,
-        borderColor: '#DCFCE7',
-    },
-    placeholderIcon: {
-        fontSize: 64,
-    },
-    textContainer: {
-        alignItems: 'center',
-    },
-    stepBadge: {
-        backgroundColor: '#F0FDF4',
-        paddingHorizontal: 12,
-        paddingVertical: 6,
-        borderRadius: 100,
-        marginBottom: 16,
-    },
-    stepBadgeText: {
-        color: '#10B981',
-        fontWeight: '800',
-        fontSize: 12,
-        letterSpacing: 1,
-    },
-    stepTitle: {
-        fontSize: 28,
-        fontWeight: 'bold',
-        color: '#1E293B',
-        marginBottom: 12,
-        textAlign: 'center',
-        fontFamily: 'Outfit',
-    },
-    arabicContainer: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        backgroundColor: '#F8FAFC',
-        paddingHorizontal: 16,
-        paddingVertical: 8,
-        borderRadius: 12,
-        marginBottom: 16,
-        gap: 12,
-    },
-    arabicText: {
-        fontSize: 24,
-        color: '#1E293B',
-        fontFamily: 'Amiri',
-    },
-    audioButton: {
-        width: 32,
-        height: 32,
-        borderRadius: 16,
-        backgroundColor: '#FFFFFF',
-        alignItems: 'center',
-        justifyContent: 'center',
-        borderWidth: 1,
-        borderColor: '#E2E8F0',
-    },
-    stepDescription: {
-        fontSize: 16,
-        color: '#64748B',
-        textAlign: 'center',
-        lineHeight: 24,
-        fontFamily: 'Plus Jakarta Sans',
-    },
-    navigation: {
-        flexDirection: 'row',
-        justifyContent: 'space-between',
-        alignItems: 'center',
-        marginBottom: 20,
-    },
-    navButton: {
-        width: 64,
-        height: 64,
-        borderRadius: 32,
-        alignItems: 'center',
-        justifyContent: 'center',
-    },
-    prevButton: {
-        backgroundColor: '#FFFFFF',
-        borderWidth: 1,
-        borderColor: '#F1F5F9',
-    },
-    nextButton: {
-        backgroundColor: '#10B981',
-        shadowColor: "#10B981",
-        shadowOffset: { width: 0, height: 4 },
-        shadowOpacity: 0.3,
-        shadowRadius: 12,
-        elevation: 8,
-    },
-    disabledButton: {
-        opacity: 0.5,
-    },
-    finishContent: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        gap: 8,
-        paddingHorizontal: 20,
-    },
-    finishText: {
-        color: '#FFFFFF',
-        fontWeight: 'bold',
-        fontSize: 16,
-    },
+    gradient: { flex: 1 },
+    container: { flex: 1 },
+    header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: spacing.lg, paddingVertical: spacing.md },
+    backBtn: { width: 40, height: 40, borderRadius: 20, backgroundColor: darkTheme.glass, alignItems: 'center', justifyContent: 'center' },
+    headerTitle: { fontSize: fs.base, fontWeight: fw.bold, color: darkTheme.text },
+
+    // Progress
+    progressContainer: { flexDirection: 'row', gap: 4, paddingHorizontal: spacing.xl, marginBottom: spacing.lg },
+    progressSegment: { flex: 1, height: 4, borderRadius: 2 },
+    progressActive: { backgroundColor: darkTheme.primary },
+    progressInactive: { backgroundColor: darkTheme.glass },
+
+    // Scroll
+    scrollContent: { flex: 1 },
+    scrollPadding: { paddingHorizontal: spacing.xl, paddingBottom: 120 },
+
+    // Position Card
+    positionCard: { alignItems: 'center', marginBottom: spacing.xl },
+    emojiHero: { width: 120, height: 120, borderRadius: 60, backgroundColor: darkTheme.glass, alignItems: 'center', justifyContent: 'center', marginBottom: spacing.lg, borderWidth: 2, borderColor: 'rgba(16,185,129,0.3)' },
+    emojiText: { fontSize: 56 },
+    stepBadge: { backgroundColor: darkTheme.primaryBg, paddingHorizontal: 16, paddingVertical: 6, borderRadius: 99, marginBottom: spacing.md },
+    stepBadgeText: { color: darkTheme.primary, fontWeight: fw.extrabold, fontSize: 11, letterSpacing: 1.5 },
+    positionName: { fontSize: 26, fontWeight: fw.bold, color: darkTheme.text, textAlign: 'center', marginBottom: 4 },
+    positionArabicName: { fontSize: 22, color: darkTheme.primary, marginBottom: spacing.md, fontFamily: 'System' },
+    positionDesc: { fontSize: fs.base, color: darkTheme.textSecondary, textAlign: 'center', lineHeight: 24, paddingHorizontal: spacing.sm },
+
+    // Video
+    videoToggle: { flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: darkTheme.primary, paddingHorizontal: 12, paddingVertical: 6, borderRadius: 20, marginBottom: spacing.lg },
+    videoToggleText: { color: '#FFF', fontSize: fs.xs, fontWeight: fw.bold },
+    videoContainer: { width: '100%', marginBottom: spacing.lg, paddingHorizontal: spacing.md },
+    videoPlayer: { width: '100%', borderRadius: radius.xl, borderWidth: 1, borderColor: darkTheme.border },
+
+    // Recitations
+    recitationsSection: { marginBottom: spacing.xl },
+    sectionHeader: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, marginBottom: spacing.md },
+    sectionTitle: { fontSize: fs.lg, fontWeight: fw.bold, color: darkTheme.text },
+    recitationCard: { backgroundColor: darkTheme.glass, borderRadius: radius.xl, padding: spacing.lg, marginBottom: spacing.md, borderWidth: 1, borderColor: 'transparent' },
+    recitationCardExpanded: { borderColor: 'rgba(16,185,129,0.3)', backgroundColor: 'rgba(16,185,129,0.05)' },
+    recContext: { fontSize: fs.xs, color: darkTheme.primary, fontWeight: fw.semibold, marginBottom: spacing.sm, textTransform: 'uppercase', letterSpacing: 0.5 },
+    recArabic: { fontSize: 22, color: darkTheme.text, textAlign: 'right', lineHeight: 38, marginBottom: spacing.sm, fontFamily: 'System' },
+    recTranslitPreview: { fontSize: fs.sm, color: darkTheme.textMuted, fontStyle: 'italic' },
+    recExpanded: { marginTop: spacing.sm },
+    recTranslit: { fontSize: fs.base, color: '#A78BFA', fontStyle: 'italic', marginBottom: spacing.sm, lineHeight: 24 },
+    recDivider: { height: 1, backgroundColor: darkTheme.glass, marginVertical: spacing.sm },
+    recTranslation: { fontSize: fs.sm, color: darkTheme.textSecondary, lineHeight: 22 },
+    repeatBadge: { alignSelf: 'flex-start', backgroundColor: darkTheme.primaryBg, paddingHorizontal: 12, paddingVertical: 4, borderRadius: 99, marginTop: spacing.sm },
+    repeatText: { fontSize: fs.xs, color: darkTheme.primary, fontWeight: fw.bold },
+
+    // Tips
+    tipsSection: { backgroundColor: darkTheme.glass, borderRadius: radius.xl, padding: spacing.lg, marginBottom: spacing.xl },
+    tipsTitle: { fontSize: fs.base, fontWeight: fw.bold, color: darkTheme.text, marginBottom: spacing.md },
+    tipRow: { flexDirection: 'row', alignItems: 'flex-start', gap: spacing.sm, marginBottom: spacing.sm },
+    tipDot: { width: 6, height: 6, borderRadius: 3, backgroundColor: darkTheme.primary, marginTop: 7 },
+    tipText: { flex: 1, fontSize: fs.sm, color: darkTheme.textSecondary, lineHeight: 20 },
+
+    // Navigation
+    navigation: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingHorizontal: spacing.xl, paddingVertical: spacing.md, gap: spacing.md },
+    navBtn: { width: 52, height: 52, borderRadius: 26, alignItems: 'center', justifyContent: 'center' },
+    prevBtn: { backgroundColor: darkTheme.glass },
+    nextBtn: { backgroundColor: darkTheme.primary },
+    navBtnDisabled: { opacity: 0.3 },
+    navCenter: { flex: 1, alignItems: 'center' },
+    navPosition: { fontSize: fs.sm, color: darkTheme.textMuted, fontWeight: fw.medium },
+    finishContent: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 8 },
+    dhikrBtnText: { color: '#FFF', fontWeight: fw.bold, fontSize: fs.sm },
+    finishBtn: { flex: 1, backgroundColor: darkTheme.primary, borderRadius: radius.xl, paddingVertical: spacing.md, alignItems: 'center' },
+    finishBtnText: { color: '#FFF', fontSize: fs.base, fontWeight: fw.bold },
+
+    // Dhikr
+    dhikrIntro: { fontSize: fs.base, color: darkTheme.textSecondary, textAlign: 'center', marginBottom: spacing.xl, lineHeight: 24 },
+    dhikrCard: { backgroundColor: darkTheme.glass, borderRadius: radius.xl, padding: spacing.lg, marginBottom: spacing.md },
+    dhikrHeader: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, marginBottom: spacing.md },
+    dhikrBadge: { backgroundColor: darkTheme.primaryBg, paddingHorizontal: 10, paddingVertical: 4, borderRadius: 99 },
+    dhikrBadgeText: { fontSize: fs.xs, fontWeight: fw.extrabold, color: darkTheme.primary },
+    dhikrTranslit: { fontSize: fs.base, fontWeight: fw.semibold, color: darkTheme.text },
+    dhikrArabic: { fontSize: 20, color: darkTheme.text, textAlign: 'right', lineHeight: 36, marginBottom: spacing.sm },
+    dhikrTranslation: { fontSize: fs.sm, color: darkTheme.textSecondary, lineHeight: 20 },
+    meritBanner: { flexDirection: 'row', alignItems: 'flex-start', gap: spacing.sm, marginTop: spacing.md, backgroundColor: 'rgba(245,158,11,0.1)', borderRadius: radius.lg, padding: spacing.md },
+    meritText: { flex: 1, fontSize: fs.xs, color: '#F59E0B', lineHeight: 18 },
 });

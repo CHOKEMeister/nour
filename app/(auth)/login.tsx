@@ -1,14 +1,48 @@
-import React, { useState } from 'react';
-import { View, Text, TextInput, TouchableOpacity, StyleSheet, Alert, KeyboardAvoidingView, Platform, ScrollView } from 'react-native';
+import React, { useState, useRef, useEffect } from 'react';
+import {
+  View,
+  Text,
+  TextInput,
+  TouchableOpacity,
+  StyleSheet,
+  Alert,
+  KeyboardAvoidingView,
+  Platform,
+  ScrollView,
+  Animated,
+} from 'react-native';
 import { Link, useRouter } from 'expo-router';
 import { supabase } from '../../lib/supabase/client';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { LinearGradient } from 'expo-linear-gradient';
+import { Eye, EyeOff } from 'lucide-react-native';
+import { authGradient, darkTheme, spacing, radius, fontSize, fontWeight, shadows } from '../../constants/theme';
 
 export default function Login() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [loading, setLoading] = useState(false);
+  const [showPassword, setShowPassword] = useState(false);
   const router = useRouter();
+
+  // Entrance animation
+  const fadeAnim = useRef(new Animated.Value(0)).current;
+  const slideAnim = useRef(new Animated.Value(30)).current;
+
+  useEffect(() => {
+    Animated.parallel([
+      Animated.timing(fadeAnim, {
+        toValue: 1,
+        duration: 600,
+        useNativeDriver: true,
+      }),
+      Animated.timing(slideAnim, {
+        toValue: 0,
+        duration: 600,
+        useNativeDriver: true,
+      }),
+    ]).start();
+  }, []);
 
   async function signInWithEmail() {
     if (!email || !password) {
@@ -31,174 +65,233 @@ export default function Login() {
   }
 
   return (
-    <SafeAreaView style={styles.container} edges={['top']}>
-      <KeyboardAvoidingView
-        behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
-        style={styles.keyboardView}
-      >
-        <ScrollView
-          contentContainerStyle={styles.scrollContent}
-          keyboardShouldPersistTaps="handled"
+    <LinearGradient colors={authGradient} style={styles.gradient}>
+      <SafeAreaView style={styles.container} edges={['top']}>
+        <KeyboardAvoidingView
+          behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+          style={styles.keyboardView}
         >
-          {/* Header */}
-          <View style={styles.header}>
-            <View style={styles.logoContainer}>
-              <Text style={styles.logoEmoji}>🕌</Text>
-            </View>
-            <Text style={styles.title}>Nour</Text>
-            <Text style={styles.subtitle}>Votre compagnon spirituel quotidien</Text>
-          </View>
-
-          {/* Form */}
-          <View style={styles.form}>
-            <View style={styles.inputContainer}>
-              <Text style={styles.label}>Email</Text>
-              <TextInput
-                style={styles.input}
-                placeholder="exemple@email.com"
-                placeholderTextColor="#94A3B8"
-                value={email}
-                onChangeText={setEmail}
-                autoCapitalize="none"
-                keyboardType="email-address"
-                editable={!loading}
-              />
-            </View>
-
-            <View style={styles.inputContainer}>
-              <Text style={styles.label}>Mot de passe</Text>
-              <TextInput
-                style={styles.input}
-                placeholder="••••••••"
-                placeholderTextColor="#94A3B8"
-                value={password}
-                onChangeText={setPassword}
-                secureTextEntry
-                editable={!loading}
-              />
-            </View>
-
-            <TouchableOpacity
-              style={[styles.button, loading && styles.buttonDisabled]}
-              onPress={signInWithEmail}
-              disabled={loading}
+          <ScrollView
+            contentContainerStyle={styles.scrollContent}
+            keyboardShouldPersistTaps="handled"
+          >
+            <Animated.View
+              style={{
+                opacity: fadeAnim,
+                transform: [{ translateY: slideAnim }],
+              }}
             >
-              <Text style={styles.buttonText}>
-                {loading ? 'Connexion...' : 'Se connecter'}
-              </Text>
-            </TouchableOpacity>
+              {/* Header */}
+              <View style={styles.header}>
+                <View style={styles.logoContainer}>
+                  <Text style={styles.logoEmoji}>🕌</Text>
+                </View>
+                <Text style={styles.title}>Nour</Text>
+                <Text style={styles.subtitle}>
+                  Votre compagnon spirituel quotidien
+                </Text>
+              </View>
 
-            <View style={styles.footer}>
-              <Text style={styles.footerText}>Pas encore de compte ? </Text>
-              <Link href="/(auth)/signup" asChild>
-                <TouchableOpacity>
-                  <Text style={styles.linkText}>S'inscrire</Text>
+              {/* Form */}
+              <View style={styles.form}>
+                <View style={styles.inputContainer}>
+                  <Text style={styles.label}>Email</Text>
+                  <TextInput
+                    style={styles.input}
+                    placeholder="exemple@email.com"
+                    placeholderTextColor={darkTheme.inputPlaceholder}
+                    value={email}
+                    onChangeText={setEmail}
+                    autoCapitalize="none"
+                    keyboardType="email-address"
+                    editable={!loading}
+                  />
+                </View>
+
+                <View style={styles.inputContainer}>
+                  <Text style={styles.label}>Mot de passe</Text>
+                  <View style={styles.passwordContainer}>
+                    <TextInput
+                      style={styles.passwordInput}
+                      placeholder="••••••••"
+                      placeholderTextColor={darkTheme.inputPlaceholder}
+                      value={password}
+                      onChangeText={setPassword}
+                      secureTextEntry={!showPassword}
+                      editable={!loading}
+                    />
+                    <TouchableOpacity
+                      style={styles.eyeButton}
+                      onPress={() => setShowPassword(!showPassword)}
+                    >
+                      {showPassword ? (
+                        <EyeOff size={20} color={darkTheme.textMuted} />
+                      ) : (
+                        <Eye size={20} color={darkTheme.textMuted} />
+                      )}
+                    </TouchableOpacity>
+                  </View>
+                </View>
+
+                {/* Forgot Password */}
+                <Link href={"/(auth)/forgot-password" as any} asChild>
+                  <TouchableOpacity style={styles.forgotButton}>
+                    <Text style={styles.forgotText}>Mot de passe oublié ?</Text>
+                  </TouchableOpacity>
+                </Link>
+
+                <TouchableOpacity
+                  style={[styles.button, loading && styles.buttonDisabled]}
+                  onPress={signInWithEmail}
+                  disabled={loading}
+                  activeOpacity={0.8}
+                >
+                  <Text style={styles.buttonText}>
+                    {loading ? 'Connexion...' : 'Se connecter'}
+                  </Text>
                 </TouchableOpacity>
-              </Link>
-            </View>
-          </View>
-        </ScrollView>
-      </KeyboardAvoidingView>
-    </SafeAreaView>
+
+                <View style={styles.footer}>
+                  <Text style={styles.footerText}>Pas encore de compte ? </Text>
+                  <Link href="/(auth)/signup" asChild>
+                    <TouchableOpacity>
+                      <Text style={styles.linkText}>S'inscrire</Text>
+                    </TouchableOpacity>
+                  </Link>
+                </View>
+              </View>
+            </Animated.View>
+          </ScrollView>
+        </KeyboardAvoidingView>
+      </SafeAreaView>
+    </LinearGradient>
   );
 }
 
 const styles = StyleSheet.create({
+  gradient: {
+    flex: 1,
+  },
   container: {
     flex: 1,
-    backgroundColor: '#F8FAFC',
   },
   keyboardView: {
     flex: 1,
   },
   scrollContent: {
     flexGrow: 1,
-    padding: 24,
+    padding: spacing['2xl'],
     justifyContent: 'center',
   },
   header: {
     alignItems: 'center',
-    marginBottom: 48,
+    marginBottom: spacing['4xl'],
   },
   logoContainer: {
     width: 96,
     height: 96,
-    backgroundColor: 'rgba(16, 185, 129, 0.1)',
+    backgroundColor: darkTheme.primaryBg,
     borderRadius: 48,
     alignItems: 'center',
     justifyContent: 'center',
-    marginBottom: 16,
+    marginBottom: spacing.lg,
+    borderWidth: 2,
+    borderColor: darkTheme.primaryBorder,
   },
   logoEmoji: {
     fontSize: 48,
   },
   title: {
-    fontSize: 32,
-    fontWeight: 'bold',
-    color: '#10B981',
-    marginBottom: 8,
+    fontSize: fontSize['4xl'],
+    fontWeight: fontWeight.bold,
+    color: darkTheme.primary,
+    marginBottom: spacing.sm,
   },
   subtitle: {
-    fontSize: 16,
-    color: '#64748B',
+    fontSize: fontSize.base,
+    color: darkTheme.textMuted,
     textAlign: 'center',
   },
   form: {
     width: '100%',
   },
   inputContainer: {
-    marginBottom: 20,
+    marginBottom: spacing.xl,
   },
   label: {
-    fontSize: 14,
-    fontWeight: '600',
-    color: '#475569',
-    marginBottom: 8,
+    fontSize: fontSize.md,
+    fontWeight: fontWeight.semibold,
+    color: darkTheme.textSecondary,
+    marginBottom: spacing.sm,
   },
   input: {
-    backgroundColor: '#FFFFFF',
-    borderWidth: 1,
-    borderColor: '#E2E8F0',
-    borderRadius: 12,
-    paddingHorizontal: 16,
-    paddingVertical: 14,
-    fontSize: 16,
-    color: '#1E293B',
+    backgroundColor: darkTheme.inputBg,
+    borderWidth: 1.5,
+    borderColor: darkTheme.inputBorder,
+    borderRadius: radius.lg,
+    paddingHorizontal: spacing.lg,
+    paddingVertical: spacing.lg,
+    fontSize: fontSize.base,
+    color: darkTheme.inputText,
+  },
+  passwordContainer: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: darkTheme.inputBg,
+    borderWidth: 1.5,
+    borderColor: darkTheme.inputBorder,
+    borderRadius: radius.lg,
+  },
+  passwordInput: {
+    flex: 1,
+    paddingHorizontal: spacing.lg,
+    paddingVertical: spacing.lg,
+    fontSize: fontSize.base,
+    color: darkTheme.inputText,
+  },
+  eyeButton: {
+    paddingHorizontal: spacing.lg,
+    paddingVertical: spacing.lg,
+  },
+  forgotButton: {
+    alignSelf: 'flex-end',
+    marginBottom: spacing.lg,
+  },
+  forgotText: {
+    fontSize: fontSize.sm,
+    color: darkTheme.primary,
+    fontWeight: fontWeight.medium,
   },
   button: {
-    backgroundColor: '#10B981',
-    borderRadius: 12,
-    paddingVertical: 16,
+    backgroundColor: darkTheme.primary,
+    borderRadius: radius.lg,
+    paddingVertical: spacing.lg,
     alignItems: 'center',
-    marginTop: 8,
-    shadowColor: '#10B981',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.3,
-    shadowRadius: 8,
-    elevation: 4,
+    marginTop: spacing.sm,
+    ...shadows.glow('#10B981'),
   },
   buttonDisabled: {
-    backgroundColor: '#94A3B8',
-    shadowOpacity: 0,
+    backgroundColor: darkTheme.textDim,
+    ...shadows.sm,
   },
   buttonText: {
     color: '#FFFFFF',
-    fontSize: 16,
-    fontWeight: 'bold',
+    fontSize: fontSize.base,
+    fontWeight: fontWeight.bold,
   },
   footer: {
     flexDirection: 'row',
     justifyContent: 'center',
-    marginTop: 24,
+    marginTop: spacing['2xl'],
     alignItems: 'center',
   },
   footerText: {
-    fontSize: 14,
-    color: '#64748B',
+    fontSize: fontSize.md,
+    color: darkTheme.textMuted,
   },
   linkText: {
-    fontSize: 14,
-    color: '#10B981',
-    fontWeight: 'bold',
+    fontSize: fontSize.md,
+    color: darkTheme.primary,
+    fontWeight: fontWeight.bold,
   },
 });

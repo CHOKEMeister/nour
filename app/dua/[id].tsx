@@ -4,6 +4,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useData } from '../../context/DataContext';
 import { getDuaById } from '../../constants/duas';
+import ImmersiveDuaReader from '../../components/ImmersiveDuaReader';
 
 export default function DuaDetailScreen() {
     const { id } = useLocalSearchParams<{ id: string }>();
@@ -16,6 +17,7 @@ export default function DuaDetailScreen() {
     // State for notes
     const [note, setNote] = useState(getDuaNote(duaId));
     const [isEditingNote, setIsEditingNote] = useState(false);
+    const [showImmersive, setShowImmersive] = useState(false);
 
     if (!dua) {
         return (
@@ -62,6 +64,20 @@ export default function DuaDetailScreen() {
                     <Text style={styles.quoteIcon}>"</Text>
                     <Text style={styles.arabicText}>{dua.arabic}</Text>
                 </View>
+
+                {/* MODE IMMERSIF BUTTON - GRAND ET VISIBLE */}
+                <TouchableOpacity
+                    style={styles.immersiveButton}
+                    onPress={() => setShowImmersive(true)}
+                    activeOpacity={0.85}
+                >
+                    <Text style={styles.immersiveButtonIcon}>✨</Text>
+                    <View style={styles.immersiveButtonContent}>
+                        <Text style={styles.immersiveButtonTitle}>MODE IMMERSIF</Text>
+                        <Text style={styles.immersiveButtonSubtitle}>Lecture apaisante plein écran</Text>
+                    </View>
+                    <Text style={styles.immersiveButtonArrow}>→</Text>
+                </TouchableOpacity>
 
                 {/* Phonetic */}
                 <View style={styles.section}>
@@ -132,6 +148,17 @@ export default function DuaDetailScreen() {
                     </TouchableOpacity>
                 </View>
             </ScrollView>
+
+            {/* Immersive Mode Modal */}
+            <ImmersiveDuaReader
+                visible={showImmersive}
+                onClose={() => setShowImmersive(false)}
+                arabic={dua.arabic}
+                transliteration={dua.phonetic}
+                translation={dua.translation}
+                title={dua.title}
+                backgroundId="sky"
+            />
         </SafeAreaView>
     );
 }
@@ -303,6 +330,42 @@ const styles = StyleSheet.create({
         color: '#FFFFFF',
         fontSize: 16,
         fontWeight: '600',
+    },
+    immersiveButton: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        backgroundColor: '#8B5CF6',
+        padding: 20,
+        borderRadius: 20,
+        marginBottom: 24,
+        shadowColor: '#8B5CF6',
+        shadowOffset: { width: 0, height: 8 },
+        shadowOpacity: 0.4,
+        shadowRadius: 16,
+        elevation: 12,
+    },
+    immersiveButtonIcon: {
+        fontSize: 32,
+        marginRight: 16,
+    },
+    immersiveButtonContent: {
+        flex: 1,
+    },
+    immersiveButtonTitle: {
+        fontSize: 18,
+        fontWeight: '800',
+        color: '#FFFFFF',
+        marginBottom: 4,
+    },
+    immersiveButtonSubtitle: {
+        fontSize: 13,
+        color: 'rgba(255,255,255,0.9)',
+        fontWeight: '600',
+    },
+    immersiveButtonArrow: {
+        fontSize: 24,
+        color: '#FFFFFF',
+        fontWeight: 'bold',
     },
     error: {
         fontSize: 16,

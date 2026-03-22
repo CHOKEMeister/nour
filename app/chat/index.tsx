@@ -21,29 +21,7 @@ interface Message {
     timestamp: number;
 }
 
-const MOCK_MESSAGES: Message[] = [
-    {
-        id: '1',
-        senderId: 'partner',
-        content: 'As-salamu alaykum! Comment vas-tu aujourd\'hui?',
-        type: 'text',
-        timestamp: Date.now() - 3600000,
-    },
-    {
-        id: '2',
-        senderId: 'me',
-        content: 'Wa alaykumu s-salam! Alhamdulillah, je vais bien. Et toi?',
-        type: 'text',
-        timestamp: Date.now() - 3500000,
-    },
-    {
-        id: '3',
-        senderId: 'partner',
-        content: 'Alhamdulillah! J\'ai terminé ma lecture du Coran ce matin 📖',
-        type: 'text',
-        timestamp: Date.now() - 3400000,
-    },
-];
+// MOCK_MESSAGES removed for real chat implementation
 
 export default function ChatScreen() {
     const router = useRouter();
@@ -52,7 +30,6 @@ export default function ChatScreen() {
     const isDark = theme === 'dark';
 
     const [input, setInput] = useState('');
-    const [isTyping, setIsTyping] = useState(false); // Mock typing state for now
 
     useEffect(() => {
         // Scroll to end on mount and when messages change
@@ -149,24 +126,6 @@ export default function ChatScreen() {
                     showsVerticalScrollIndicator={false}
                     onContentSizeChange={() => flatListRef.current?.scrollToEnd({ animated: true })}
                 />
-
-                {/* Typing Indicator */}
-                {isTyping && (
-                    <View style={styles.typingContainer}>
-                        <View style={styles.partnerAvatar}>
-                            <Text style={styles.partnerAvatarText}>
-                                {partner?.fullName?.[0] || 'P'}
-                            </Text>
-                        </View>
-                        <View style={[styles.typingBubble, { backgroundColor: isDark ? '#1E293B' : '#FFFFFF', borderColor: isDark ? '#334155' : '#E2E8F0' }]}>
-                            <View style={styles.typingDots}>
-                                <View style={styles.dot} />
-                                <View style={styles.dot} />
-                                <View style={styles.dot} />
-                            </View>
-                        </View>
-                    </View>
-                )}
 
                 {/* Quick Actions */}
                 <View style={styles.quickActions}>

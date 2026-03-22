@@ -14,8 +14,15 @@ export const fetchPrayerTimes = async (
         }
         const data = await response.json();
         if (data.code === 200 && data.data.timings) {
-            const { Fajr, Dhuhr, Asr, Maghrib, Isha } = data.data.timings;
-            return { Fajr, Dhuhr, Asr, Maghrib, Isha };
+            const { Fajr, Sunrise, Dhuhr, Asr, Maghrib, Isha } = data.data.timings;
+
+            let hijriDate = '';
+            if (data.data.date && data.data.date.hijri) {
+                const h = data.data.date.hijri;
+                hijriDate = `${h.day} ${h.month.en} ${h.year}`;
+            }
+
+            return { Fajr, Sunrise, Dhuhr, Asr, Maghrib, Isha, hijriDate };
         }
         console.warn('Prayer time API did not return valid data:', data);
         return null;

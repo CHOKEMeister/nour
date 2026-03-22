@@ -1,13 +1,11 @@
 import React, { useState, useEffect } from 'react';
-import { View, Text, StyleSheet, TouchableOpacity, ScrollView, Dimensions } from 'react-native';
+import { View, Text, StyleSheet, TouchableOpacity, ScrollView, Alert } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { ChevronLeft, ChevronRight, CheckCircle, XCircle, Volume2, ArrowRight } from 'lucide-react-native';
-import { LinearGradient } from 'expo-linear-gradient';
+import { ChevronLeft, Volume2, CheckCircle, XCircle, ArrowRight } from 'lucide-react-native';
 import { useData } from '../../../context/DataContext';
-import { LESSONS, Slide } from '../../../lib/data/lessons';
-
-const { width } = Dimensions.get('window');
+import { LESSONS } from '../../../lib/data/lessons';
+import LetterTracing from '../../../components/academy/LetterTracing';
 
 export default function LessonScreen() {
     const { id } = useLocalSearchParams();
@@ -15,13 +13,14 @@ export default function LessonScreen() {
     const { theme } = useData();
     const isDark = theme === 'dark';
 
-    const lessonId = Number(id);
+    const lessonId = typeof id === 'string' ? parseInt(id, 10) : 1;
     const lesson = LESSONS[lessonId];
 
     const [currentSlideIndex, setCurrentSlideIndex] = useState(0);
     const [selectedOption, setSelectedOption] = useState<number | null>(null);
     const [isCorrect, setIsCorrect] = useState<boolean | null>(null);
     const [completed, setCompleted] = useState(false);
+    const [isTracingCompleted, setIsTracingCompleted] = useState(false);
 
     if (!lesson) {
         return (
@@ -39,21 +38,49 @@ export default function LessonScreen() {
     const currentSlide = lesson.slides[currentSlideIndex];
     const progress = ((currentSlideIndex + 1) / lesson.slides.length) * 100;
 
-    const handleNext = () => {
-        if (currentSlideIndex < lesson.slides.length - 1) {
-            setCurrentSlideIndex(prev => prev + 1);
-            setSelectedOption(null);
-            setIsCorrect(null);
-        } else {
-            setCompleted(true);
-        }
-    };
+    // Reset states when slide changes
+    useEffect(() => {
+        setIsTracingCompleted(false);
+        setSelectedOption(null);
+        setIsCorrect(null);
+    }, [currentSlideIndex]);
 
     const handleOptionSelect = (index: number) => {
-        if (selectedOption !== null) return; // Prevent changing answer
+        if (selectedOption !== null) return;
+
         setSelectedOption(index);
         const correct = index === currentSlide.correctAnswer;
         setIsCorrect(correct);
+
+        if (!correct) {
+            Alert.alert("Incorrect", "Essayez encore !");
+            setTimeout(() => {
+                setSelectedOption(null);
+                setIsCorrect(null);
+            }, 1000);
+        }
+    };
+
+    const handleTracingComplete = () => {
+        setIsTracingCompleted(true);
+    };
+
+    const handleNext = () => {
+        if (currentSlide.type === 'quiz' && !isCorrect) {
+            Alert.alert("Attention", "Veuillez sélectionner la bonne réponse pour continuer.");
+            return;
+        }
+
+        if (currentSlide.type === 'tracing' && !isTracingCompleted) {
+            Alert.alert("Attention", "Veuillez compléter le tracé pour continuer.");
+            return;
+        }
+
+        if (currentSlideIndex < lesson.slides.length - 1) {
+            setCurrentSlideIndex(prev => prev + 1);
+        } else {
+            setCompleted(true);
+        }
     };
 
     const renderSlideContent = () => {
@@ -76,6 +103,19 @@ export default function LessonScreen() {
                             </TouchableOpacity>
                         </View>
                         <Text style={[styles.slideText, { color: isDark ? '#94A3B8' : '#64748B' }]}>{currentSlide.content}</Text>
+                    </View>
+                );
+            case 'tracing':
+                return (
+                    <View style={styles.slideContent}>
+                        <Text style={[styles.slideTitle, { color: isDark ? '#FFFFFF' : '#1E293B' }]}>{currentSlide.title}</Text>
+                        <LetterTracing
+                            letter={currentSlide.letter || ''}
+                            onComplete={handleTracingComplete}
+                        />
+                        <Text style={[styles.instructionText, { color: isDark ? '#94A3B8' : '#64748B' }]}>
+                            Tracez la lettre avec votre doigt
+                        </Text>
                     </View>
                 );
             case 'quiz':
@@ -161,17 +201,23 @@ export default function LessonScreen() {
             </ScrollView>
 
             {/* Footer */}
-            <View style={[styles.footer, { borderTopColor: isDark ? '#1E293B' : '#E2E8F0' }]}>
+            <View style={[styles.footer, { borderTopColor: isDark ? '#1E293B' : '#E2E8F0', backgroundColor: isDark ? '#0F172A' : '#F8FAFC' }]}>
                 <TouchableOpacity
                     style={[
                         styles.nextButton,
-                        (currentSlide.type === 'quiz' && selectedOption === null) && styles.disabledButton
+                        (currentSlide.type === 'quiz' && selectedOption === null) ||
+                            (currentSlide.type === 'tracing' && !isTracingCompleted)
+                            ? styles.disabledButton
+                            : {}
                     ]}
                     onPress={handleNext}
-                    disabled={currentSlide.type === 'quiz' && selectedOption === null}
+                    disabled={
+                        (currentSlide.type === 'quiz' && selectedOption === null) ||
+                        (currentSlide.type === 'tracing' && !isTracingCompleted)
+                    }
                 >
                     <Text style={styles.nextButtonText}>
-                        {currentSlideIndex === lesson.slides.length - 1 ? 'Terminer' : 'Continuer'}
+                        {currentSlideIndex === lesson.slides.length - 1 ? 'Terminer' : 'Suivant'}
                     </Text>
                     <ArrowRight size={20} color="#FFFFFF" />
                 </TouchableOpacity>
@@ -201,11 +247,8 @@ const styles = StyleSheet.create({
         gap: 16,
     },
     closeButton: {
-        width: 40,
-        height: 40,
+        padding: 8,
         borderRadius: 20,
-        alignItems: 'center',
-        justifyContent: 'center',
     },
     progressBarContainer: {
         flex: 1,
@@ -232,13 +275,17 @@ const styles = StyleSheet.create({
         fontWeight: 'bold',
         marginBottom: 16,
         textAlign: 'center',
-        fontFamily: 'Outfit',
     },
     slideText: {
-        fontSize: 16,
-        lineHeight: 24,
+        fontSize: 18,
+        lineHeight: 28,
         textAlign: 'center',
-        fontFamily: 'Plus Jakarta Sans',
+        marginBottom: 32,
+    },
+    instructionText: {
+        fontSize: 16,
+        marginTop: 16,
+        textAlign: 'center',
     },
     letterCard: {
         width: 200,
@@ -246,28 +293,24 @@ const styles = StyleSheet.create({
         borderRadius: 24,
         alignItems: 'center',
         justifyContent: 'center',
-        marginBottom: 24,
+        marginBottom: 32,
         borderWidth: 1,
         position: 'relative',
     },
     bigLetter: {
         fontSize: 100,
         fontWeight: 'bold',
-        fontFamily: 'Amiri',
     },
     audioButton: {
         position: 'absolute',
         bottom: 16,
         right: 16,
-        width: 40,
-        height: 40,
-        borderRadius: 20,
         backgroundColor: '#10B981',
-        alignItems: 'center',
-        justifyContent: 'center',
+        padding: 12,
+        borderRadius: 25,
     },
     questionText: {
-        fontSize: 18,
+        fontSize: 20,
         fontWeight: '600',
         marginBottom: 32,
         textAlign: 'center',
@@ -282,21 +325,21 @@ const styles = StyleSheet.create({
         justifyContent: 'space-between',
         padding: 16,
         borderRadius: 16,
-        borderWidth: 2,
+        borderWidth: 1,
     },
     optionText: {
-        fontSize: 16,
-        fontWeight: '600',
+        fontSize: 18,
+        fontWeight: '500',
     },
     footer: {
-        padding: 24,
+        padding: 16,
         borderTopWidth: 1,
     },
     nextButton: {
+        backgroundColor: '#10B981',
         flexDirection: 'row',
         alignItems: 'center',
         justifyContent: 'center',
-        backgroundColor: '#10B981',
         padding: 16,
         borderRadius: 16,
         gap: 8,
@@ -307,8 +350,18 @@ const styles = StyleSheet.create({
     },
     nextButtonText: {
         color: '#FFFFFF',
-        fontSize: 16,
+        fontSize: 18,
         fontWeight: 'bold',
+    },
+    completedTitle: {
+        fontSize: 28,
+        fontWeight: 'bold',
+        marginBottom: 12,
+    },
+    completedText: {
+        fontSize: 18,
+        textAlign: 'center',
+        marginBottom: 32,
     },
     button: {
         backgroundColor: '#10B981',
@@ -318,19 +371,8 @@ const styles = StyleSheet.create({
     },
     buttonText: {
         color: '#FFFFFF',
-        fontSize: 16,
+        fontSize: 18,
         fontWeight: 'bold',
-    },
-    completedTitle: {
-        fontSize: 28,
-        fontWeight: 'bold',
-        marginBottom: 12,
-        fontFamily: 'Outfit',
-    },
-    completedText: {
-        fontSize: 16,
-        textAlign: 'center',
-        marginBottom: 32,
-        maxWidth: '80%',
     },
 });
+// Fixed syntax error

@@ -7,17 +7,19 @@ import { SURAHS } from '../../constants';
 import { useData } from '../../context/DataContext';
 import { getVerses, Verse } from '../../lib/quran/api';
 import { RECITERS, Reciter } from '../../lib/quran/audio';
-import { Surah } from '../../types';
-import { Settings, ChevronLeft, Play, Pause, BookOpen, Type, Languages } from 'lucide-react-native';
+import { SurahData } from '../../types';
+import { Settings, ChevronLeft, Play, Pause, BookOpen, Type, Languages, Sparkles, Clock, Heart } from 'lucide-react-native';
+import { getSurahBenefits } from '../../constants/surah-benefits';
+import { darkTheme, spacing, radius, fontSize as fs, fontWeight as fw, shadows } from '../../constants/theme';
+import { Skeleton } from '../../components/ui/Skeleton';
 
 export default function SurahDetailScreen() {
     const { id } = useLocalSearchParams<{ id: string }>();
     const router = useRouter();
-    const { currentUser, theme, defaultReciterId } = useData();
-    const isDark = theme === 'dark';
+    const { currentUser, defaultReciterId } = useData();
 
     const surahId = parseInt(id);
-    const surah: Surah | undefined = SURAHS.find(s => s.id === surahId);
+    const surah: SurahData | undefined = SURAHS.find(s => s.id === surahId);
     const [verses, setVerses] = useState<Verse[]>([]);
     const [loading, setLoading] = useState(true);
 
@@ -96,8 +98,7 @@ export default function SurahDetailScreen() {
             const verseNumber = index + 1;
             const paddedSurah = surahId.toString().padStart(3, '0');
             const paddedVerse = verseNumber.toString().padStart(3, '0');
-            const reciter = selectedReciter;
-            const audioUrl = `https://www.everyayah.com/data/${reciter.subfolder}/${paddedSurah}${paddedVerse}.mp3`;
+            const audioUrl = `https://www.everyayah.com/data/${selectedReciter.subfolder}/${paddedSurah}${paddedVerse}.mp3`;
 
             const { sound: newSound } = await Audio.Sound.createAsync(
                 { uri: audioUrl },
@@ -148,44 +149,40 @@ export default function SurahDetailScreen() {
 
     if (!surah) return null;
 
-    const bgStyle = { backgroundColor: isDark ? '#0F172A' : '#F8FAFC' };
-    const cardBgStyle = { backgroundColor: isDark ? '#1E293B' : '#FFFFFF', borderColor: isDark ? '#334155' : '#E2E8F0' };
-    const textStyle = { color: isDark ? '#F1F5F9' : '#1E293B' };
-
     return (
-        <SafeAreaView style={[styles.container, bgStyle]} edges={['top']}>
+        <SafeAreaView style={styles.container} edges={['top']}>
             {/* Header */}
-            <View style={[styles.header, isDark && { backgroundColor: '#0F172A', borderBottomColor: '#334155' }]}>
-                <TouchableOpacity onPress={() => router.back()} style={[styles.iconButton, isDark && { backgroundColor: '#1E293B' }]}>
-                    <ChevronLeft size={24} color={isDark ? '#F1F5F9' : '#1E293B'} />
+            <View style={styles.header}>
+                <TouchableOpacity onPress={() => router.back()} style={styles.iconButton}>
+                    <ChevronLeft size={24} color={darkTheme.text} />
                 </TouchableOpacity>
                 <View style={styles.headerInfo}>
-                    <Text style={[styles.headerTitle, textStyle]}>{surah.name}</Text>
-                    <Text style={[styles.headerSubtitle, { color: isDark ? '#94A3B8' : '#64748B' }]}>{surah.ayahCount} versets</Text>
+                    <Text style={styles.headerTitle}>{surah.name}</Text>
+                    <Text style={styles.headerSubtitle}>{surah.versesCount} versets</Text>
                 </View>
-                <TouchableOpacity onPress={() => setShowSettings(true)} style={[styles.iconButton, isDark && { backgroundColor: '#1E293B' }]}>
-                    <Settings size={20} color={isDark ? '#F1F5F9' : '#1E293B'} />
+                <TouchableOpacity onPress={() => setShowSettings(true)} style={styles.iconButton}>
+                    <Settings size={20} color={darkTheme.text} />
                 </TouchableOpacity>
             </View>
 
             {/* Audio Player Bar */}
-            <View style={[styles.playerBar, isDark && { backgroundColor: '#1E293B', borderBottomColor: '#334155' }]}>
+            <View style={styles.playerBar}>
                 <TouchableOpacity
                     style={styles.reciterSelector}
                     onPress={() => setShowReciterModal(true)}
                 >
-                    <Text style={[styles.reciterName, { color: isDark ? '#F1F5F9' : '#1E293B' }]}>
-                        {selectedReciter.name}
-                    </Text>
+                    <Text style={styles.reciterLabel}>Récitateur</Text>
+                    <Text style={styles.reciterName}>{selectedReciter.name}</Text>
                 </TouchableOpacity>
                 <TouchableOpacity
                     style={[styles.playButton, isPlaying && styles.playButtonActive]}
                     onPress={playAudio}
+                    activeOpacity={0.8}
                 >
                     {audioLoading ? (
                         <ActivityIndicator color="#FFFFFF" size="small" />
                     ) : (
-                        isPlaying ? <Pause size={20} color="#FFFFFF" /> : <Play size={20} color="#FFFFFF" />
+                        isPlaying ? <Pause size={18} color="#FFFFFF" /> : <Play size={18} color="#FFFFFF" />
                     )}
                     <Text style={styles.playButtonText}>{isPlaying ? 'Pause' : 'Écouter'}</Text>
                 </TouchableOpacity>
@@ -194,60 +191,135 @@ export default function SurahDetailScreen() {
             {/* Content */}
             {loading ? (
                 <View style={styles.loadingContainer}>
-                    <ActivityIndicator size="large" color="#10B981" />
+                    {/* Skeleton loading */}
+                    {[1, 2, 3, 4].map((i) => (
+                        <View key={i} style={styles.skeletonCard}>
+                            <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginBottom: 16 }}>
+                                <Skeleton width={32} height={32} borderRadius={16} />
+                                <Skeleton width={24} height={24} borderRadius={12} />
+                            </View>
+                            <Skeleton width="100%" height={40} borderRadius={8} />
+                            <View style={{ height: 12 }} />
+                            <Skeleton width="90%" height={16} borderRadius={4} />
+                            <View style={{ height: 8 }} />
+                            <Skeleton width="75%" height={16} borderRadius={4} />
+                        </View>
+                    ))}
                 </View>
             ) : (
                 <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
+                    {/* Benefits Section */}
+                    {(() => {
+                        const benefits = getSurahBenefits(surahId);
+                        return benefits && (
+                            <View style={styles.benefitsSection}>
+                                <View style={styles.benefitsHeader}>
+                                    <Sparkles size={22} color={darkTheme.primary} />
+                                    <Text style={styles.benefitsTitle}>Bienfaits de cette sourate</Text>
+                                </View>
+
+                                {/* Virtues */}
+                                <View style={styles.virtueSection}>
+                                    <Text style={styles.virtueText}>{benefits.virtues}</Text>
+                                </View>
+
+                                {/* Benefits List */}
+                                <View style={styles.benefitsList}>
+                                    <View style={styles.benefitsHeader}>
+                                        <Heart size={18} color={darkTheme.primary} />
+                                        <Text style={styles.sectionSubtitle}>Bienfaits spirituels :</Text>
+                                    </View>
+                                    {benefits.benefits.map((benefit, index) => (
+                                        <View key={index} style={styles.benefitItem}>
+                                            <Text style={styles.bulletPoint}>✦</Text>
+                                            <Text style={styles.benefitText}>{benefit}</Text>
+                                        </View>
+                                    ))}
+                                </View>
+
+                                {/* Recommended times */}
+                                <View style={styles.timesList}>
+                                    <View style={styles.benefitsHeader}>
+                                        <Clock size={18} color={darkTheme.primary} />
+                                        <Text style={styles.sectionSubtitle}>Moments recommandés :</Text>
+                                    </View>
+                                    {benefits.recommendedTimes.map((time, index) => (
+                                        <View key={index} style={styles.timeItem}>
+                                            <Text style={styles.bulletPoint}>🕐</Text>
+                                            <Text style={styles.timeText}>{time}</Text>
+                                        </View>
+                                    ))}
+                                </View>
+
+                                {/* Special occasions */}
+                                {benefits.specialOccasions && benefits.specialOccasions.length > 0 && (
+                                    <View style={styles.occasionsList}>
+                                        <Text style={styles.sectionSubtitle}>Occasions spéciales :</Text>
+                                        <View style={styles.occasionsContainer}>
+                                            {benefits.specialOccasions.map((occasion, index) => (
+                                                <View key={index} style={styles.occasionTag}>
+                                                    <Text style={styles.occasionText}>{occasion}</Text>
+                                                </View>
+                                            ))}
+                                        </View>
+                                    </View>
+                                )}
+                            </View>
+                        );
+                    })()}
+
                     {/* Bismillah */}
                     {surahId !== 1 && surahId !== 9 && (
-                        <View style={[styles.bismillahCard, cardBgStyle]}>
-                            <Text style={[styles.bismillahText, { color: isDark ? '#10B981' : '#059669' }]}>
+                        <View style={styles.bismillahCard}>
+                            <Text style={styles.bismillahText}>
                                 بِسْمِ ٱللَّهِ ٱلرَّحْمَـٰنِ ٱلرَّحِيمِ
                             </Text>
                         </View>
                     )}
 
+                    {/* Verses */}
                     {verses.map((verse, index) => {
-                        const frenchText = verse.translations?.find(t => t.resource_id === 131)?.text;
+                        const frenchText = verse.translations?.find(t => t.resource_id === 31)?.text;
                         const phoneticText = verse.translations?.find(t => t.resource_id === 57)?.text;
+                        const isActive = currentVerseIndex === index;
 
                         return (
                             <View key={verse.id} style={[
                                 styles.verseCard,
-                                cardBgStyle,
-                                currentVerseIndex === index && { borderColor: '#10B981', borderWidth: 1, backgroundColor: isDark ? 'rgba(16, 185, 129, 0.05)' : '#F0FDF4' }
+                                isActive && styles.verseCardActive
                             ]}>
                                 <View style={styles.verseHeader}>
-                                    <View style={[styles.verseNumber, { backgroundColor: isDark ? '#0F172A' : '#F1F5F9' }]}>
+                                    <View style={styles.verseNumber}>
                                         <Text style={styles.verseNumberText}>{verse.verse_number}</Text>
                                     </View>
-                                    <View style={styles.verseActions}>
-                                        <TouchableOpacity onPress={() => playVerse(index)}>
-                                            <Play size={16} color="#10B981" />
-                                        </TouchableOpacity>
-                                    </View>
+                                    <TouchableOpacity
+                                        onPress={() => playVerse(index)}
+                                        style={[styles.versePlayBtn, isActive && styles.versePlayBtnActive]}
+                                    >
+                                        {isActive && isPlaying ? (
+                                            <Pause size={14} color="#FFFFFF" />
+                                        ) : (
+                                            <Play size={14} color={isActive ? '#FFFFFF' : darkTheme.primary} />
+                                        )}
+                                    </TouchableOpacity>
                                 </View>
 
                                 {showArabic && (
-                                    <Text style={[styles.arabicText, { color: isDark ? '#FFFFFF' : '#000000' }]}>
-                                        {verse.text_uthmani}
-                                    </Text>
+                                    <Text style={styles.arabicText}>{verse.text_uthmani}</Text>
                                 )}
 
                                 {showPhonetic && phoneticText && (
-                                    <Text style={[styles.phoneticText, { color: '#10B981' }]}>
-                                        {phoneticText}
-                                    </Text>
+                                    <Text style={styles.phoneticText}>{phoneticText}</Text>
                                 )}
 
                                 {showTranslation && frenchText && (
-                                    <Text style={[styles.translationText, { color: isDark ? '#CBD5E1' : '#475569' }]}>
-                                        {frenchText}
-                                    </Text>
+                                    <Text style={styles.translationText}>{frenchText}</Text>
                                 )}
                             </View>
                         );
                     })}
+
+                    <View style={{ height: 40 }} />
                 </ScrollView>
             )}
 
@@ -263,42 +335,45 @@ export default function SurahDetailScreen() {
                     activeOpacity={1}
                     onPress={() => setShowSettings(false)}
                 >
-                    <View style={[styles.settingsModal, { backgroundColor: isDark ? '#1E293B' : '#FFFFFF' }]}>
-                        <Text style={[styles.settingsTitle, textStyle]}>Affichage</Text>
+                    <View style={styles.settingsModal}>
+                        <Text style={styles.settingsTitle}>Affichage</Text>
 
                         <View style={styles.settingRow}>
                             <View style={styles.settingLabel}>
-                                <BookOpen size={20} color="#10B981" />
-                                <Text style={[styles.settingText, textStyle]}>Arabe</Text>
+                                <BookOpen size={20} color={darkTheme.primary} />
+                                <Text style={styles.settingText}>Arabe</Text>
                             </View>
                             <Switch
                                 value={showArabic}
                                 onValueChange={setShowArabic}
-                                trackColor={{ false: '#767577', true: '#10B981' }}
+                                trackColor={{ false: '#475569', true: darkTheme.primary }}
+                                thumbColor="#FFFFFF"
                             />
                         </View>
 
                         <View style={styles.settingRow}>
                             <View style={styles.settingLabel}>
-                                <Type size={20} color="#10B981" />
-                                <Text style={[styles.settingText, textStyle]}>Phonétique</Text>
+                                <Type size={20} color={darkTheme.primary} />
+                                <Text style={styles.settingText}>Phonétique</Text>
                             </View>
                             <Switch
                                 value={showPhonetic}
                                 onValueChange={setShowPhonetic}
-                                trackColor={{ false: '#767577', true: '#10B981' }}
+                                trackColor={{ false: '#475569', true: darkTheme.primary }}
+                                thumbColor="#FFFFFF"
                             />
                         </View>
 
                         <View style={styles.settingRow}>
                             <View style={styles.settingLabel}>
-                                <Languages size={20} color="#10B981" />
-                                <Text style={[styles.settingText, textStyle]}>Français</Text>
+                                <Languages size={20} color={darkTheme.primary} />
+                                <Text style={styles.settingText}>Français</Text>
                             </View>
                             <Switch
                                 value={showTranslation}
                                 onValueChange={setShowTranslation}
-                                trackColor={{ false: '#767577', true: '#10B981' }}
+                                trackColor={{ false: '#475569', true: darkTheme.primary }}
+                                thumbColor="#FFFFFF"
                             />
                         </View>
                     </View>
@@ -313,9 +388,9 @@ export default function SurahDetailScreen() {
                 onRequestClose={() => setShowReciterModal(false)}
             >
                 <View style={styles.modalOverlay}>
-                    <View style={[styles.reciterModal, { backgroundColor: isDark ? '#1E293B' : '#FFFFFF' }]}>
+                    <View style={styles.reciterModal}>
                         <View style={styles.modalHeader}>
-                            <Text style={[styles.modalTitle, textStyle]}>Choisir un récitateur</Text>
+                            <Text style={styles.modalTitle}>Choisir un récitateur</Text>
                             <TouchableOpacity onPress={() => setShowReciterModal(false)}>
                                 <Text style={styles.closeButton}>Fermer</Text>
                             </TouchableOpacity>
@@ -326,13 +401,19 @@ export default function SurahDetailScreen() {
                                     key={reciter.id}
                                     style={[
                                         styles.reciterItem,
-                                        selectedReciter.id === reciter.id && { backgroundColor: isDark ? 'rgba(16, 185, 129, 0.1)' : '#F0FDF4' }
+                                        selectedReciter.id === reciter.id && styles.reciterItemActive
                                     ]}
                                     onPress={() => changeReciter(reciter)}
                                 >
-                                    <Text style={[styles.reciterItemName, textStyle, selectedReciter.id === reciter.id && { color: '#10B981' }]}>
+                                    <Text style={[
+                                        styles.reciterItemName,
+                                        selectedReciter.id === reciter.id && { color: darkTheme.primary }
+                                    ]}>
                                         {reciter.name}
                                     </Text>
+                                    {selectedReciter.id === reciter.id && (
+                                        <Text style={{ color: darkTheme.primary }}>✓</Text>
+                                    )}
                                 </TouchableOpacity>
                             ))}
                         </ScrollView>
@@ -346,19 +427,20 @@ export default function SurahDetailScreen() {
 const styles = StyleSheet.create({
     container: {
         flex: 1,
+        backgroundColor: darkTheme.background,
     },
     header: {
         flexDirection: 'row',
         alignItems: 'center',
-        padding: 16,
+        padding: spacing.lg,
         borderBottomWidth: 1,
-        borderBottomColor: '#E2E8F0',
+        borderBottomColor: darkTheme.border,
     },
     iconButton: {
         width: 40,
         height: 40,
         borderRadius: 20,
-        backgroundColor: '#F1F5F9',
+        backgroundColor: darkTheme.surface,
         alignItems: 'center',
         justifyContent: 'center',
     },
@@ -367,164 +449,324 @@ const styles = StyleSheet.create({
         alignItems: 'center',
     },
     headerTitle: {
-        fontSize: 18,
-        fontWeight: 'bold',
+        fontSize: fs.lg,
+        fontWeight: fw.bold,
+        color: darkTheme.text,
     },
     headerSubtitle: {
-        fontSize: 12,
+        fontSize: fs.xs,
+        color: darkTheme.textMuted,
+        marginTop: 2,
     },
+
+    // Player Bar
     playerBar: {
         flexDirection: 'row',
         alignItems: 'center',
-        padding: 16,
+        padding: spacing.lg,
         borderBottomWidth: 1,
-        borderBottomColor: '#E2E8F0',
-        gap: 12,
+        borderBottomColor: darkTheme.border,
+        backgroundColor: darkTheme.surface,
+        gap: spacing.md,
     },
     reciterSelector: {
         flex: 1,
     },
+    reciterLabel: {
+        fontSize: fs.xs,
+        color: darkTheme.textDim,
+        marginBottom: 2,
+    },
     reciterName: {
-        fontSize: 14,
-        fontWeight: '600',
+        fontSize: fs.sm,
+        fontWeight: fw.semibold,
+        color: darkTheme.text,
     },
     playButton: {
         flexDirection: 'row',
         alignItems: 'center',
-        backgroundColor: '#10B981',
-        paddingHorizontal: 16,
-        paddingVertical: 8,
-        borderRadius: 20,
-        gap: 8,
+        backgroundColor: darkTheme.primary,
+        paddingHorizontal: spacing.lg,
+        paddingVertical: spacing.sm,
+        borderRadius: radius.full,
+        gap: spacing.sm,
     },
     playButtonActive: {
         backgroundColor: '#059669',
     },
     playButtonText: {
         color: '#FFFFFF',
-        fontWeight: '600',
-        fontSize: 14,
+        fontWeight: fw.semibold,
+        fontSize: fs.sm,
     },
+
+    // Loading
+    loadingContainer: {
+        flex: 1,
+        padding: spacing.lg,
+        gap: spacing.md,
+    },
+    skeletonCard: {
+        backgroundColor: darkTheme.surface,
+        borderRadius: radius.xl,
+        padding: spacing.xl,
+        borderWidth: 1,
+        borderColor: darkTheme.border,
+    },
+
+    // Content
     content: {
-        padding: 16,
+        padding: spacing.lg,
         paddingBottom: 100,
     },
+
+    // Bismillah
     bismillahCard: {
-        padding: 24,
-        borderRadius: 16,
+        padding: spacing.xl,
+        borderRadius: radius.xl,
         alignItems: 'center',
-        marginBottom: 16,
+        marginBottom: spacing.lg,
+        backgroundColor: darkTheme.surface,
         borderWidth: 1,
+        borderColor: darkTheme.border,
     },
     bismillahText: {
-        fontSize: 24,
+        fontSize: 26,
         fontFamily: 'serif',
+        color: darkTheme.primary,
     },
+
+    // Verse Card
     verseCard: {
-        padding: 20,
-        borderRadius: 16,
-        marginBottom: 12,
+        padding: spacing.xl,
+        borderRadius: radius.xl,
+        marginBottom: spacing.md,
+        backgroundColor: darkTheme.surface,
         borderWidth: 1,
+        borderColor: darkTheme.border,
+    },
+    verseCardActive: {
+        borderColor: darkTheme.primary,
+        backgroundColor: darkTheme.primaryBg,
     },
     verseHeader: {
         flexDirection: 'row',
         justifyContent: 'space-between',
-        marginBottom: 12,
+        alignItems: 'center',
+        marginBottom: spacing.md,
     },
     verseNumber: {
-        width: 28,
-        height: 28,
-        borderRadius: 14,
+        width: 32,
+        height: 32,
+        borderRadius: 16,
+        backgroundColor: darkTheme.glass,
         alignItems: 'center',
         justifyContent: 'center',
     },
     verseNumberText: {
-        fontSize: 12,
-        fontWeight: 'bold',
-        color: '#10B981',
+        fontSize: fs.sm,
+        fontWeight: fw.bold,
+        color: darkTheme.primary,
     },
-    verseActions: {
-        flexDirection: 'row',
-        gap: 8,
+    versePlayBtn: {
+        width: 32,
+        height: 32,
+        borderRadius: 16,
+        backgroundColor: darkTheme.primaryBg,
+        alignItems: 'center',
+        justifyContent: 'center',
+    },
+    versePlayBtnActive: {
+        backgroundColor: darkTheme.primary,
     },
     arabicText: {
         fontSize: 28,
         textAlign: 'right',
         fontFamily: 'serif',
-        marginBottom: 16,
+        marginBottom: spacing.lg,
         lineHeight: 50,
+        color: darkTheme.text,
     },
     phoneticText: {
-        fontSize: 14,
+        fontSize: fs.sm,
         fontStyle: 'italic',
-        marginBottom: 8,
+        marginBottom: spacing.sm,
+        color: darkTheme.primary,
     },
     translationText: {
-        fontSize: 15,
+        fontSize: fs.base,
         lineHeight: 24,
+        color: darkTheme.textSecondary,
     },
-    loadingContainer: {
-        flex: 1,
-        justifyContent: 'center',
+
+    // Benefits
+    benefitsSection: {
+        padding: spacing.xl,
+        borderRadius: radius.xl,
+        marginBottom: spacing.xl,
+        backgroundColor: darkTheme.surface,
+        borderWidth: 1,
+        borderColor: darkTheme.border,
+    },
+    benefitsHeader: {
+        flexDirection: 'row',
         alignItems: 'center',
+        gap: spacing.md,
+        marginBottom: spacing.lg,
     },
+    benefitsTitle: {
+        fontSize: fs.lg,
+        fontWeight: fw.bold,
+        color: darkTheme.text,
+    },
+    virtueSection: {
+        backgroundColor: darkTheme.primaryBg,
+        padding: spacing.lg,
+        borderRadius: radius.lg,
+        marginBottom: spacing.xl,
+        borderLeftWidth: 4,
+        borderLeftColor: darkTheme.primary,
+    },
+    virtueText: {
+        fontSize: fs.base,
+        lineHeight: 24,
+        fontStyle: 'italic',
+        color: darkTheme.textSecondary,
+    },
+    benefitsList: {
+        marginBottom: spacing.xl,
+    },
+    sectionSubtitle: {
+        fontSize: fs.base,
+        fontWeight: fw.bold,
+        color: darkTheme.text,
+    },
+    benefitItem: {
+        flexDirection: 'row',
+        alignItems: 'flex-start',
+        marginTop: spacing.md,
+        paddingLeft: spacing.sm,
+    },
+    bulletPoint: {
+        fontSize: fs.sm,
+        marginRight: spacing.md,
+        marginTop: 2,
+        color: darkTheme.primary,
+    },
+    benefitText: {
+        flex: 1,
+        fontSize: fs.base,
+        lineHeight: 22,
+        color: darkTheme.textSecondary,
+    },
+    timesList: {
+        marginBottom: spacing.xl,
+    },
+    timeItem: {
+        flexDirection: 'row',
+        alignItems: 'flex-start',
+        marginTop: spacing.sm,
+        paddingLeft: spacing.sm,
+    },
+    timeText: {
+        flex: 1,
+        fontSize: fs.sm,
+        lineHeight: 20,
+        color: darkTheme.textSecondary,
+    },
+    occasionsList: {
+        marginTop: spacing.xs,
+    },
+    occasionsContainer: {
+        flexDirection: 'row',
+        flexWrap: 'wrap',
+        gap: spacing.sm,
+        marginTop: spacing.md,
+    },
+    occasionTag: {
+        paddingHorizontal: spacing.md,
+        paddingVertical: spacing.sm,
+        borderRadius: radius.lg,
+        backgroundColor: darkTheme.primaryBg,
+    },
+    occasionText: {
+        fontSize: fs.xs,
+        fontWeight: fw.semibold,
+        color: darkTheme.primary,
+    },
+
+    // Modals
     modalOverlay: {
         flex: 1,
-        backgroundColor: 'rgba(0,0,0,0.5)',
+        backgroundColor: 'rgba(0,0,0,0.6)',
         justifyContent: 'center',
-        padding: 20,
+        padding: spacing.xl,
     },
     settingsModal: {
-        borderRadius: 20,
-        padding: 20,
-        elevation: 5,
+        borderRadius: radius.xl,
+        padding: spacing.xl,
+        backgroundColor: darkTheme.surface,
+        ...shadows.xl,
     },
     settingsTitle: {
-        fontSize: 18,
-        fontWeight: 'bold',
-        marginBottom: 20,
+        fontSize: fs.lg,
+        fontWeight: fw.bold,
+        color: darkTheme.text,
+        marginBottom: spacing.xl,
     },
     settingRow: {
         flexDirection: 'row',
         alignItems: 'center',
         justifyContent: 'space-between',
-        marginBottom: 20,
+        marginBottom: spacing.xl,
     },
     settingLabel: {
         flexDirection: 'row',
         alignItems: 'center',
-        gap: 12,
+        gap: spacing.md,
     },
     settingText: {
-        fontSize: 16,
-        fontWeight: '500',
+        fontSize: fs.base,
+        fontWeight: fw.medium,
+        color: darkTheme.text,
     },
     reciterModal: {
-        borderRadius: 20,
-        padding: 20,
+        borderRadius: radius.xl,
+        padding: spacing.xl,
         maxHeight: '80%',
+        backgroundColor: darkTheme.surface,
+        ...shadows.xl,
     },
     modalHeader: {
         flexDirection: 'row',
         justifyContent: 'space-between',
         alignItems: 'center',
-        marginBottom: 20,
+        marginBottom: spacing.xl,
     },
     modalTitle: {
-        fontSize: 18,
-        fontWeight: 'bold',
+        fontSize: fs.lg,
+        fontWeight: fw.bold,
+        color: darkTheme.text,
     },
     closeButton: {
         color: '#EF4444',
-        fontWeight: '600',
+        fontWeight: fw.semibold,
+        fontSize: fs.sm,
     },
     reciterItem: {
-        padding: 16,
-        borderRadius: 12,
-        marginBottom: 8,
+        flexDirection: 'row',
+        justifyContent: 'space-between',
+        alignItems: 'center',
+        padding: spacing.lg,
+        borderRadius: radius.lg,
+        marginBottom: spacing.sm,
+    },
+    reciterItemActive: {
+        backgroundColor: darkTheme.primaryBg,
     },
     reciterItemName: {
-        fontSize: 16,
-        fontWeight: '500',
+        fontSize: fs.base,
+        fontWeight: fw.medium,
+        color: darkTheme.text,
     },
 });

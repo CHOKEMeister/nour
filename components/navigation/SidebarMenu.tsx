@@ -42,7 +42,7 @@ export default function SidebarMenu({ visible, onClose }: SidebarMenuProps) {
         { id: 'premium', label: 'Premium', icon: Crown, route: '/premium' },
     ];
 
-    if (!visible && slideAnim._value === -width) return null;
+    if (!visible) return null;
 
     return (
         <View style={[styles.overlay, !visible && styles.hidden]} pointerEvents={visible ? 'auto' : 'none'}>

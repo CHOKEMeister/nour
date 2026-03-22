@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { View, Text, TouchableOpacity, StyleSheet } from 'react-native';
 import { useData } from '../../context/DataContext';
 import { PRAYER_NAMES, PrayerName, SupererogatoryPrayerName } from '../../types';
+import { darkTheme, spacing, radius, fontSize as fs, fontWeight as fw } from '../../constants/theme';
 
 interface PrayerTrackerProps {
     userId?: string;
@@ -40,12 +41,10 @@ const PrayerTracker: React.FC<PrayerTrackerProps> = ({ userId, readOnly = false 
     };
 
     const renderPrayerRow = (name: string, isSupererogatory = false) => {
-        // Safe access to supererogatory prayers with fallback
         const isCompleted = isSupererogatory
             ? (prayerLog.supererogatory_prayers || []).includes(name as SupererogatoryPrayerName)
             : prayerLog.prayers[name as PrayerName] || false;
 
-        // Cast name for indexing prayerTimes safely
         const prayerNameKey = name as PrayerName;
         const prayerTimeStr = !isSupererogatory && prayerTimes ? prayerTimes[prayerNameKey] : '--:--';
         const prayerTime = !isSupererogatory && prayerTimes ? parseTimeToDate(prayerTimeStr) : null;
@@ -55,10 +54,7 @@ const PrayerTracker: React.FC<PrayerTrackerProps> = ({ userId, readOnly = false 
         return (
             <View
                 key={name}
-                style={[
-                    styles.row,
-                    isCompleted && styles.rowCompleted
-                ]}
+                style={[styles.row, isCompleted && styles.rowCompleted]}
             >
                 <View style={styles.prayerInfo}>
                     <Text style={[styles.prayerName, isCompleted && styles.textCompleted]}>
@@ -87,7 +83,7 @@ const PrayerTracker: React.FC<PrayerTrackerProps> = ({ userId, readOnly = false 
                                         isReady ? styles.buttonReady : styles.buttonPrepare
                                     ]}
                                 >
-                                    <Text style={[styles.buttonText, !isReady && styles.textDark]}>
+                                    <Text style={[styles.buttonText, !isReady && styles.textPrepare]}>
                                         {isReady ? '✓ Prêt(e)' : 'Me préparer'}
                                     </Text>
                                 </TouchableOpacity>
@@ -117,8 +113,6 @@ const PrayerTracker: React.FC<PrayerTrackerProps> = ({ userId, readOnly = false 
 
             <View style={styles.list}>
                 {PRAYER_NAMES.map(name => renderPrayerRow(name))}
-
-                {/* Supererogatory Section */}
                 {supererogatorySettings.enabled && Object.entries(supererogatorySettings.prayers)
                     .filter(([_, enabled]) => enabled)
                     .map(([name]) => renderPrayerRow(name, true))
@@ -130,70 +124,65 @@ const PrayerTracker: React.FC<PrayerTrackerProps> = ({ userId, readOnly = false 
 
 const styles = StyleSheet.create({
     container: {
-        backgroundColor: '#FFFFFF',
-        borderRadius: 20,
-        padding: 20,
-        shadowColor: "#000",
-        shadowOffset: { width: 0, height: 4 },
-        shadowOpacity: 0.12,
-        shadowRadius: 6,
-        elevation: 6,
-        marginBottom: 20,
+        backgroundColor: darkTheme.glass,
+        borderRadius: radius['2xl'],
+        padding: spacing.xl,
+        marginBottom: spacing.xl,
         borderWidth: 1,
-        borderColor: '#F1F5F9',
+        borderColor: darkTheme.border,
     },
     headerContainer: {
         flexDirection: 'row',
         alignItems: 'center',
-        marginBottom: 20,
-        gap: 10,
+        marginBottom: spacing.xl,
+        gap: spacing.md,
     },
     headerIcon: {
         fontSize: 22,
     },
     title: {
-        fontSize: 18,
-        fontWeight: 'bold',
-        color: '#1E293B',
+        fontSize: fs.lg,
+        fontWeight: fw.bold,
+        color: darkTheme.text,
     },
     list: {
-        gap: 12,
+        gap: spacing.md,
     },
     row: {
         flexDirection: 'row',
         alignItems: 'center',
         justifyContent: 'space-between',
-        padding: 14,
-        borderRadius: 14,
-        backgroundColor: '#F8FAFC',
+        padding: spacing.md,
+        borderRadius: radius.xl,
+        backgroundColor: darkTheme.surface,
         borderWidth: 1,
-        borderColor: '#E2E8F0',
+        borderColor: darkTheme.border,
     },
     rowCompleted: {
-        backgroundColor: '#F0FDF4',
-        borderColor: '#BBF7D0',
+        backgroundColor: 'rgba(16,185,129,0.1)',
+        borderColor: 'rgba(16,185,129,0.3)',
     },
     prayerInfo: {
         flex: 1,
     },
     prayerName: {
-        fontSize: 16,
-        fontWeight: 'bold',
-        color: '#334155',
+        fontSize: fs.base,
+        fontWeight: fw.bold,
+        color: darkTheme.text,
         marginBottom: 2,
     },
     superTag: {
-        fontSize: 12,
-        color: '#64748B',
-        fontWeight: 'normal',
+        fontSize: fs.xs,
+        color: darkTheme.textMuted,
+        fontWeight: fw.normal,
     },
     textCompleted: {
-        color: '#059669',
+        color: '#10B981',
     },
     prayerTime: {
-        fontSize: 13,
-        color: '#64748B',
-        fontWeight: '500',
+        fontSize: fs.sm,
+        color: darkTheme.textMuted,
+        fontWeight: fw.medium,
     },
     actionContainer: {
         minWidth: 110,
@@ -203,36 +192,36 @@ const styles = StyleSheet.create({
         flexDirection: 'row',
         alignItems: 'center',
         backgroundColor: '#10B981',
-        paddingHorizontal: 12,
-        paddingVertical: 6,
-        borderRadius: 10,
+        paddingHorizontal: spacing.md,
+        paddingVertical: spacing.sm,
+        borderRadius: radius.lg,
         gap: 4,
     },
     pendingBadge: {
-        backgroundColor: '#E2E8F0',
-        paddingHorizontal: 12,
-        paddingVertical: 6,
-        borderRadius: 10,
+        backgroundColor: darkTheme.glass,
+        paddingHorizontal: spacing.md,
+        paddingVertical: spacing.sm,
+        borderRadius: radius.lg,
     },
     pendingText: {
-        color: '#64748B',
-        fontSize: 12,
-        fontWeight: '600',
+        color: darkTheme.textMuted,
+        fontSize: fs.xs,
+        fontWeight: fw.semibold,
     },
     checkMark: {
         fontSize: 14,
         color: '#FFFFFF',
-        fontWeight: 'bold',
+        fontWeight: fw.bold,
     },
     completedText: {
         color: '#FFFFFF',
-        fontSize: 12,
-        fontWeight: 'bold',
+        fontSize: fs.xs,
+        fontWeight: fw.bold,
     },
     button: {
-        paddingHorizontal: 14,
-        paddingVertical: 8,
-        borderRadius: 10,
+        paddingHorizontal: spacing.md,
+        paddingVertical: spacing.sm,
+        borderRadius: radius.lg,
         alignItems: 'center',
         justifyContent: 'center',
         minWidth: 100,
@@ -244,17 +233,17 @@ const styles = StyleSheet.create({
         backgroundColor: '#10B981',
     },
     buttonPrepare: {
-        backgroundColor: '#FFFFFF',
-        borderWidth: 2,
-        borderColor: '#CBD5E1',
+        backgroundColor: 'transparent',
+        borderWidth: 1,
+        borderColor: darkTheme.border,
     },
     buttonText: {
         color: '#FFFFFF',
-        fontSize: 13,
-        fontWeight: '700',
+        fontSize: fs.sm,
+        fontWeight: fw.bold,
     },
-    textDark: {
-        color: '#475569',
+    textPrepare: {
+        color: darkTheme.textMuted,
     },
 });
 

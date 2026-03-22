@@ -18,6 +18,10 @@
     "ios": {
       "supportsTablet": true,
       "bundleIdentifier": "com.nour.spiritual",
+      "associatedDomains": [
+        "applinks:deen-connect.app",
+        "applinks:www.deen-connect.app"
+      ],
       "infoPlist": {
         "UIBackgroundModes": [
           "audio",
@@ -41,6 +45,26 @@
         "SCHEDULE_EXACT_ALARM",
         "VIBRATE",
         "WAKE_LOCK"
+      ],
+      "intentFilters": [
+        {
+          "action": "VIEW",
+          "autoVerify": true,
+          "data": [
+            {
+              "scheme": "https",
+              "host": "deen-connect.app",
+              "pathPrefix": "/join"
+            },
+            {
+              "scheme": "nour"
+            }
+          ],
+          "category": [
+            "BROWSABLE",
+            "DEFAULT"
+          ]
+        }
       ]
     },
     "web": {

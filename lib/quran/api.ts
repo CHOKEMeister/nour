@@ -43,13 +43,13 @@ export async function getChapter(chapterId: number): Promise<Chapter | null> {
 
 /**
  * Get verses for a chapter with French translation
- * Translation ID 131 = French (Hamidullah)
+ * Translation ID 31 = French (Hamidullah)
  */
 export async function getVerses(chapterId: number): Promise<Verse[]> {
     try {
-        // 131 = French (Hamidullah), 57 = Transliteration
+        // 31 = French (Hamidullah), 57 = Transliteration
         const response = await fetch(
-            `${QURAN_API_BASE}/verses/by_chapter/${chapterId}?language=fr&words=false&translations=131,57&per_page=300`
+            `${QURAN_API_BASE}/verses/by_chapter/${chapterId}?language=fr&words=false&translations=31,57&per_page=300`
         );
         const data = await response.json();
         return data.verses || [];

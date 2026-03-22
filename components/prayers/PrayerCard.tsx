@@ -31,7 +31,7 @@ export const PrayerCard: React.FC<PrayerCardProps> = ({ prayer, onToggle }) => {
                 title={prayer.completed ? "Fait" : "Valider"}
                 variant={prayer.completed ? "ghost" : "primary"}
                 size="sm"
-                onPress={() => onToggle(prayer.id)}
+                onPress={() => onToggle(prayer.id || '')}
                 className={prayer.completed ? "opacity-50" : ""}
             />
         </View>

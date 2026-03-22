@@ -175,6 +175,8 @@ interface DataContextType {
     setIsKidsMode: (enabled: boolean) => void;
     isHighContrast: boolean;
     setIsHighContrast: (enabled: boolean) => void;
+    isPartnerOnline: boolean;
+    updatePartnerNickname: (nickname: string) => Promise<void>;
     // User Settings
     getUserSettings: (userId: string) => UserSettings | undefined;
     updateUserSettings: (userId: string, settings: Partial<UserSettings>) => void;
@@ -231,6 +233,7 @@ export const DataProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
     }, [authUser]);
 
     const [partner, setPartner] = useState<User | undefined>(undefined);
+    const [isPartnerOnline, setIsPartnerOnline] = useState(false);
 
     // Load Partner
     useEffect(() => {
@@ -238,25 +241,102 @@ export const DataProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
             if (!authUser) return;
 
             try {
-                const { data, error } = await supabase
+                // Try fetching with nicknames first
+                let { data: partnershipData, error } = await supabase
                     .from('partnerships')
-                    .select('user_id_1, user_id_2')
+                    .select('id, user_id_1, user_id_2, nickname_1, nickname_2')
                     .or(`user_id_1.eq.${authUser.id},user_id_2.eq.${authUser.id}`)
                     .single();
 
-                if (data) {
-                    const partnerId = data.user_id_1 === authUser.id ? data.user_id_2 : data.user_id_1;
-                    // In a real app, we would fetch partner profile here
-                    // For now, we just set the ID and some mock data or fetch if possible
+                // If error (likely missing columns), try fetching without nicknames
+                if (error) {
+                    console.log('Error fetching with nicknames, trying fallback:', error.message);
+                    const { data: fallbackData, error: fallbackError } = await supabase
+                        .from('partnerships')
+                        .select('id, user_id_1, user_id_2')
+                        .or(`user_id_1.eq.${authUser.id},user_id_2.eq.${authUser.id}`)
+                        .single();
+
+                    if (fallbackError) throw fallbackError;
+                    partnershipData = fallbackData as any;
+                }
+
+                if (partnershipData) {
+                    const partnerId = partnershipData.user_id_1 === authUser.id ? partnershipData.user_id_2 : partnershipData.user_id_1;
                     setCurrentUser(prev => ({ ...prev, partnerId }));
-                    // Fetch partner details if needed
+
+                    let displayNickname = null;
+                    // Check if nickname columns exist in the data before accessing
+                    if ('nickname_1' in partnershipData) {
+                        if (authUser.id === partnershipData.user_id_1) {
+                            displayNickname = partnershipData.nickname_1;
+                        } else {
+                            displayNickname = partnershipData.nickname_2;
+                        }
+                    }
+
+                    // Fetch partner profile for real name
+                    const { data: profileData } = await supabase
+                        .from('profiles')
+                        .select('full_name, email')
+                        .eq('id', partnerId)
+                        .single();
+
+                    // Create partner object for display
+                    setPartner({
+                        id: partnerId,
+                        email: profileData?.email || '',
+                        fullName: displayNickname || profileData?.full_name || 'Partenaire',
+                        createdAt: new Date().toISOString() // Mock, not critical
+                    });
+
+                    // Fetch partner presence
+                    const { data: presenceData } = await supabase
+                        .from('user_presence')
+                        .select('is_online')
+                        .eq('user_id', partnerId)
+                        .single();
+
+                    if (presenceData) {
+                        setIsPartnerOnline(presenceData.is_online);
+                    }
                 }
             } catch (e) {
-                console.log('No partnership found');
+                console.log('No partnership found or error loading partner:', e);
             }
         };
         loadPartner();
     }, [authUser]);
+
+    const updatePartnerNickname = async (nickname: string) => {
+        if (!currentUser.partnerId || !authUser) return;
+
+        try {
+            const { data: partnershipData } = await supabase
+                .from('partnerships')
+                .select('id, user_id_1, user_id_2')
+                .or(`user_id_1.eq.${authUser.id},user_id_2.eq.${authUser.id}`)
+                .single();
+
+            if (!partnershipData) return;
+
+            const updateField = authUser.id === partnershipData.user_id_1 ? 'nickname_1' : 'nickname_2';
+
+            const { error } = await supabase
+                .from('partnerships')
+                .update({ [updateField]: nickname })
+                .eq('id', partnershipData.id);
+
+            if (error) throw error;
+
+            // Update local state
+            setPartner(prev => prev ? { ...prev, fullName: nickname || prev.fullName } : undefined);
+
+        } catch (error) {
+            console.error('Error updating nickname:', error);
+            throw error;
+        }
+    };
 
     const [allUsers] = useState<User[]>(MOCK_USERS);
     const [group] = useState<Group>(MOCK_GROUP);
@@ -279,12 +359,14 @@ export const DataProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
     const [isLoadingPrayerTimes, setIsLoadingPrayerTimes] = useState(true);
     const [messages, setMessages, l10] = usePersistentState<ChatMessage[]>('chatMessages', []);
 
+
+
     // Load messages from Supabase
     const loadMessages = async () => {
         if (!currentUser.partnerId) return;
         try {
             const { data, error } = await supabase
-                .from('messages')
+                .from('chat_messages')
                 .select('*')
                 .or(`sender_id.eq.${currentUser.id},receiver_id.eq.${currentUser.id}`)
                 .order('created_at', { ascending: true })
@@ -320,6 +402,7 @@ export const DataProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
             id: Date.now().toString(), // Temporary ID
             senderId: currentUser.id,
             timestamp: Date.now(),
+            role: 'user',
             ...messageData
         };
 
@@ -327,15 +410,19 @@ export const DataProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
         setMessages(prev => [...prev, newMessage]);
 
         try {
+            const payload = {
+                sender_id: currentUser.id,
+                receiver_id: currentUser.partnerId,
+                content: messageData.content || '',
+                type: messageData.type || 'text',
+                role: 'user',
+                read: false
+            };
+            console.log('Sending message payload:', payload);
+
             const { error } = await supabase
-                .from('messages')
-                .insert({
-                    sender_id: currentUser.id,
-                    receiver_id: currentUser.partnerId,
-                    content: messageData.content || '',
-                    type: messageData.type || 'text',
-                    read: false
-                });
+                .from('chat_messages')
+                .insert(payload);
 
             if (error) throw error;
         } catch (error) {
@@ -406,6 +493,20 @@ export const DataProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
             )
             .subscribe();
 
+        // Presence Subscription
+        const presenceChannel = supabase
+            .channel(`presence:${currentUser.partnerId}`)
+            .on('postgres_changes',
+                { event: '*', schema: 'public', table: 'user_presence', filter: `user_id=eq.${currentUser.partnerId}` },
+                (payload) => {
+                    if (payload.new && typeof payload.new === 'object' && 'is_online' in payload.new) {
+                        const newData = payload.new as { is_online: boolean };
+                        setIsPartnerOnline(!!newData.is_online);
+                    }
+                }
+            )
+            .subscribe();
+
         // Messages Subscription
         const messageChannel = supabase
             .channel('public:messages')
@@ -434,6 +535,7 @@ export const DataProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
         return () => {
             supabase.removeChannel(channel);
             supabase.removeChannel(messageChannel);
+            supabase.removeChannel(presenceChannel);
         };
     }, [currentUser.partnerId]);
 
@@ -531,7 +633,10 @@ export const DataProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
 
         const now = new Date();
         PRAYER_NAMES.forEach(name => {
-            const prayerTime = parseTimeToDate(prayerTimes[name]);
+            const timeStr = prayerTimes[name];
+            if (!timeStr) return;
+
+            const prayerTime = parseTimeToDate(timeStr);
             const timeUntilPrayer = prayerTime.getTime() - now.getTime();
 
             if (timeUntilPrayer > 0) {
@@ -1090,6 +1195,8 @@ export const DataProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
         resetSharedDhikr,
         prayerReadyStates,
         togglePrayerReady,
+        isPartnerOnline,
+        updatePartnerNickname,
         journalEntries,
         addJournalEntry,
         readHadithIds,

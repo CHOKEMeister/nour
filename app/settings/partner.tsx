@@ -1,94 +1,183 @@
 import React, { useState } from 'react';
-import { View, Text, StyleSheet, TouchableOpacity, TextInput, ActivityIndicator, Alert, Share } from 'react-native';
+import { View, Text, StyleSheet, TouchableOpacity, ActivityIndicator, Alert, ScrollView, TextInput } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { useData } from '../../context/DataContext';
-import { ChevronLeft, Copy, Share2, HeartHandshake, CheckCircle2 } from 'lucide-react-native';
+import { ChevronLeft, Plus, Users } from 'lucide-react-native';
 import { supabase } from '../../lib/supabase';
+import PartnershipInviteCard from '../../components/PartnershipInviteCard';
 
 export default function PartnerLinkScreen() {
     const router = useRouter();
-    const { currentUser, updateCurrentUser, theme } = useData();
+    const { currentUser, theme, partner, updatePartnerNickname } = useData();
     const isDark = theme === 'dark';
 
-    const [partnerCode, setPartnerCode] = useState('');
     const [loading, setLoading] = useState(false);
-    const [success, setSuccess] = useState(false);
+    const [inviteData, setInviteData] = useState<any>(null);
+    const [joinCode, setJoinCode] = useState('');
+    const [joining, setJoining] = useState(false);
+    const [nickname, setNickname] = useState(partner?.fullName || '');
+    const [updatingNickname, setUpdatingNickname] = useState(false);
 
-    // Use real User ID for the code to ensure it works with the database insert
-    const userCode = currentUser.id;
+    // Update nickname state when partner loads
+    React.useEffect(() => {
+        if (partner?.fullName) {
+            setNickname(partner.fullName);
+        }
+    }, [partner]);
 
-    const handleCopyCode = () => {
-        // In a real app, use Clipboard API
-        Alert.alert('Copié', 'Votre code a été copié dans le presse-papier.');
-    };
-
-    const handleShareCode = async () => {
+    const handleUpdateNickname = async () => {
+        if (!nickname.trim()) return;
         try {
-            await Share.share({
-                message: `Rejoins-moi sur Nour App ! Voici mon code de liaison : ${userCode}`,
-            });
+            setUpdatingNickname(true);
+            await updatePartnerNickname(nickname.trim());
+            Alert.alert('Succès', 'Le surnom a été mis à jour !');
         } catch (error) {
-            console.error(error);
+            console.error('Error updating nickname:', error);
+            Alert.alert('Erreur', 'Impossible de mettre à jour le surnom.');
+        } finally {
+            setUpdatingNickname(false);
         }
     };
 
-    const handleLinkPartner = async () => {
-        if (partnerCode.length < 5) {
-            Alert.alert('Erreur', 'Veuillez entrer un code valide.');
-            return;
-        }
-
-        setLoading(true);
-
+    const handleCreateInvite = async () => {
         try {
-            // In a real scenario, we would look up the user by this code.
-            // For this implementation, we assume the code IS the user ID (or we add a column for 'share_code' in profiles).
-            // To keep it simple and functional without changing the schema too much, let's assume the user enters the Partner's Email or ID.
-            // But for better UX, let's just query the profiles table if we had one with a code.
+            setLoading(true);
 
-            // For now, let's assume the user enters the Partner's UUID directly (for testing) OR we implement a simple lookup.
-            // Let's try to find a user where ID matches or Email matches.
-
-            // NOTE: Since we don't have a 'share_code' column yet, we will use the ID for now.
-            // The displayed code is `NOUR-...` which is fake.
-            // Let's change the displayed code to be the User ID for now to make it work immediately.
-
-            const { error } = await supabase
-                .from('partnerships')
-                .insert({
-                    user_id_1: currentUser.id,
-                    user_id_2: partnerCode, // Assuming partnerCode is the UUID for now
-                    status: 'active' // Auto-accept for MVP
-                });
+            const { data, error } = await supabase.rpc('create_partnership_invite', {
+                p_partnership_type: 'duo'
+            });
 
             if (error) throw error;
 
-            // Also create the reverse relationship or handle it via OR query in DataContext
-            // For simplicity, let's just create one record and DataContext looks for both.
-
-            updateCurrentUser({ partnerId: partnerCode });
-            setSuccess(true);
-
+            setInviteData(data);
             Alert.alert(
-                'Félicitations !',
-                'Vous êtes maintenant lié avec votre partenaire.',
-                [{ text: 'OK', onPress: () => router.back() }]
+                'Invitation créée ! 🎉',
+                'Partagez le code avec votre partenaire pour le lier à votre compte.'
             );
-
         } catch (error: any) {
-            console.error(error);
-            Alert.alert('Erreur', "Impossible de lier le partenaire. Vérifiez l'ID.");
+            console.error('Error creating invite:', error);
+            Alert.alert('Erreur', 'Impossible de créer l\'invitation. Vérifiez que la migration SQL est exécutée.');
         } finally {
             setLoading(false);
         }
     };
 
+    const handleRefreshInvite = async () => {
+        await handleCreateInvite();
+    };
+
+    const handleJoinWithCode = async () => {
+        if (!joinCode || joinCode.length < 6) {
+            Alert.alert('Erreur', 'Veuillez entrer un code valide (6 caractères).');
+            return;
+        }
+
+        try {
+            setJoining(true);
+
+            const { data, error } = await supabase.rpc('accept_partnership_invite', {
+                p_code: joinCode.toUpperCase()
+            });
+
+            if (error) throw error;
+
+            Alert.alert(
+                'Partenariat accepté ! 🎉',
+                'Vous êtes maintenant connecté avec votre partenaire. Profitez du mode Duo Tasbih !',
+                [
+                    {
+                        text: 'OK',
+                        onPress: () => router.replace('/(tabs)/dashboard')
+                    }
+                ]
+            );
+        } catch (error: any) {
+            console.error('Error joining partnership:', error);
+            let errorMessage = 'Impossible de rejoindre le partenariat.';
+
+            if (error.message.includes('Invalid, expired')) {
+                errorMessage = 'Ce code est invalide, expiré ou déjà utilisé.';
+            } else if (error.message.includes('Cannot accept your own')) {
+                errorMessage = 'Vous ne pouvez pas accepter votre propre invitation.';
+            } else if (error.message.includes('already exists')) {
+                errorMessage = 'Vous êtes déjà en partenariat avec cette personne.';
+            }
+
+            Alert.alert('Erreur', errorMessage);
+        } finally {
+            setJoining(false);
+        }
+    };
+
     const bgStyle = { backgroundColor: isDark ? '#0F172A' : '#F8FAFC' };
-    const cardBgStyle = { backgroundColor: isDark ? '#1E293B' : '#FFFFFF', borderColor: isDark ? '#334155' : '#E2E8F0' };
     const textStyle = { color: isDark ? '#F1F5F9' : '#1E293B' };
     const subTextStyle = { color: isDark ? '#94A3B8' : '#64748B' };
     const iconColor = isDark ? '#F1F5F9' : '#1E293B';
+
+    if (partner) {
+        return (
+            <SafeAreaView style={[styles.container, bgStyle]} edges={['top']}>
+                <View style={[styles.header, isDark && { backgroundColor: '#0F172A', borderBottomColor: '#334155' }]}>
+                    <TouchableOpacity onPress={() => router.back()} style={[styles.backButton, isDark && { backgroundColor: '#1E293B' }]}>
+                        <ChevronLeft size={24} color={iconColor} />
+                    </TouchableOpacity>
+                    <Text style={[styles.headerTitle, textStyle]}>Mon Partenaire</Text>
+                    <View style={{ width: 40 }} />
+                </View>
+
+                <ScrollView style={styles.content} contentContainerStyle={styles.contentContainer}>
+                    <View style={styles.iconContainer}>
+                        <View style={[styles.iconCircle, { backgroundColor: isDark ? '#10B981' : '#DCFCE7' }]}>
+                            <Users size={48} color={isDark ? '#FFFFFF' : '#10B981'} />
+                        </View>
+                    </View>
+
+                    <Text style={[styles.title, textStyle]}>
+                        {partner.fullName}
+                    </Text>
+                    <Text style={[styles.subtitle, subTextStyle]}>
+                        Connecté depuis le {new Date(partner.createdAt).toLocaleDateString()}
+                    </Text>
+
+                    {/* Nickname Edit Section */}
+                    <View style={[styles.joinSection, { backgroundColor: isDark ? '#1E293B' : '#FFFFFF', borderColor: isDark ? '#334155' : '#E2E8F0' }]}>
+                        <Text style={[styles.joinTitle, textStyle]}>Modifier le nom affiché</Text>
+                        <Text style={[styles.joinSubtitle, subTextStyle]}>
+                            Choisissez comment vous souhaitez voir apparaître le nom de votre partenaire.
+                        </Text>
+
+                        <TextInput
+                            style={[styles.input, {
+                                color: textStyle.color,
+                                backgroundColor: isDark ? '#0F172A' : '#F8FAFC',
+                                borderColor: isDark ? '#334155' : '#E2E8F0',
+                                textAlign: 'left',
+                                letterSpacing: 0,
+                                fontFamily: 'Outfit'
+                            }]}
+                            placeholder="Surnom du partenaire"
+                            placeholderTextColor={isDark ? '#64748B' : '#94A3B8'}
+                            value={nickname}
+                            onChangeText={setNickname}
+                        />
+
+                        <TouchableOpacity
+                            style={[styles.joinButton, (!nickname || updatingNickname) && styles.joinButtonDisabled]}
+                            onPress={handleUpdateNickname}
+                            disabled={!nickname || updatingNickname}
+                        >
+                            {updatingNickname ? (
+                                <ActivityIndicator color="#FFFFFF" />
+                            ) : (
+                                <Text style={styles.joinButtonText}>Enregistrer le surnom</Text>
+                            )}
+                        </TouchableOpacity>
+                    </View>
+                </ScrollView>
+            </SafeAreaView>
+        );
+    }
 
     return (
         <SafeAreaView style={[styles.container, bgStyle]} edges={['top']}>
@@ -97,67 +186,106 @@ export default function PartnerLinkScreen() {
                 <TouchableOpacity onPress={() => router.back()} style={[styles.backButton, isDark && { backgroundColor: '#1E293B' }]}>
                     <ChevronLeft size={24} color={iconColor} />
                 </TouchableOpacity>
-                <Text style={[styles.headerTitle, textStyle]}>Lier un partenaire</Text>
+                <Text style={[styles.headerTitle, textStyle]}>Inviter un partenaire</Text>
                 <View style={{ width: 40 }} />
             </View>
 
-            <View style={styles.content}>
+            <ScrollView style={styles.content} contentContainerStyle={styles.contentContainer}>
+                {/* Icon */}
                 <View style={styles.iconContainer}>
-                    <View style={[styles.iconCircle, { backgroundColor: isDark ? 'rgba(16, 185, 129, 0.2)' : '#ECFDF5' }]}>
-                        <HeartHandshake size={48} color="#10B981" />
+                    <View style={[styles.iconCircle, { backgroundColor: isDark ? '#10B981' : '#DCFCE7' }]}>
+                        <Users size={48} color={isDark ? '#FFFFFF' : '#10B981'} />
                     </View>
                 </View>
 
-                <Text style={[styles.title, textStyle]}>Invitez votre moitié</Text>
+                {/* Title & Description */}
+                <Text style={[styles.title, textStyle]}>
+                    Partenariat Spirituel
+                </Text>
                 <Text style={[styles.subtitle, subTextStyle]}>
-                    Partagez votre code unique pour lier vos comptes et avancer ensemble dans votre foi.
+                    Créez une invitation et partagez-la avec la personne que vous souhaitez accompagner dans votre cheminement spirituel.
                 </Text>
 
-                {/* My Code Section */}
-                <View style={[styles.codeCard, cardBgStyle]}>
-                    <Text style={[styles.codeLabel, subTextStyle]}>Votre Code de Liaison</Text>
-                    <Text style={[styles.codeValue, textStyle]}>{userCode}</Text>
-
-                    <View style={styles.codeActions}>
-                        <TouchableOpacity style={[styles.actionButton, isDark && { backgroundColor: '#334155' }]} onPress={handleCopyCode}>
-                            <Copy size={20} color={iconColor} />
-                            <Text style={[styles.actionText, textStyle]}>Copier</Text>
-                        </TouchableOpacity>
-                        <TouchableOpacity style={[styles.actionButton, isDark && { backgroundColor: '#334155' }]} onPress={handleShareCode}>
-                            <Share2 size={20} color={iconColor} />
-                            <Text style={[styles.actionText, textStyle]}>Partager</Text>
-                        </TouchableOpacity>
-                    </View>
-                </View>
-
-                {/* Enter Code Section */}
-                <View style={styles.inputSection}>
-                    <Text style={[styles.inputLabel, textStyle]}>Avez-vous un code ?</Text>
-                    <TextInput
-                        style={[styles.input, cardBgStyle, textStyle]}
-                        placeholder="Entrez le code partenaire"
-                        placeholderTextColor="#94A3B8"
-                        value={partnerCode}
-                        onChangeText={setPartnerCode}
-                        autoCapitalize="characters"
+                {/* Invite Card or Create Button */}
+                {inviteData ? (
+                    <PartnershipInviteCard
+                        code={inviteData.code}
+                        expiresAt={inviteData.expires_at}
+                        onRefresh={handleRefreshInvite}
+                        isDark={isDark}
                     />
-
+                ) : (
                     <TouchableOpacity
-                        style={[styles.linkButton, (!partnerCode || loading) && styles.linkButtonDisabled]}
-                        onPress={handleLinkPartner}
-                        disabled={!partnerCode || loading}
+                        style={[styles.createButton, loading && styles.createButtonDisabled]}
+                        onPress={handleCreateInvite}
+                        disabled={loading}
                     >
                         {loading ? (
                             <ActivityIndicator color="#FFFFFF" />
                         ) : (
                             <>
-                                <Text style={styles.linkButtonText}>Lier le compte</Text>
-                                <CheckCircle2 size={20} color="#FFFFFF" />
+                                <Plus size={24} color="#FFFFFF" />
+                                <Text style={styles.createButtonText}>Créer une invitation</Text>
                             </>
                         )}
                     </TouchableOpacity>
+                )}
+
+                {/* Divider */}
+                <View style={styles.divider}>
+                    <View style={[styles.dividerLine, { backgroundColor: isDark ? '#334155' : '#E2E8F0' }]} />
+                    <Text style={[styles.dividerText, subTextStyle]}>ou</Text>
+                    <View style={[styles.dividerLine, { backgroundColor: isDark ? '#334155' : '#E2E8F0' }]} />
                 </View>
-            </View>
+
+                {/* Join with Code Section */}
+                <View style={[styles.joinSection, { backgroundColor: isDark ? '#1E293B' : '#FFFFFF', borderColor: isDark ? '#334155' : '#E2E8F0' }]}>
+                    <Text style={[styles.joinTitle, textStyle]}>Rejoindre avec un code</Text>
+                    <Text style={[styles.joinSubtitle, subTextStyle]}>
+                        Vous avez reçu un code d'invitation ? Entrez-le ici
+                    </Text>
+
+                    <TextInput
+                        style={[styles.input, {
+                            color: textStyle.color,
+                            backgroundColor: isDark ? '#0F172A' : '#F8FAFC',
+                            borderColor: isDark ? '#334155' : '#E2E8F0'
+                        }]}
+                        placeholder="Entrez le code (ex: ABC123)"
+                        placeholderTextColor={isDark ? '#64748B' : '#94A3B8'}
+                        value={joinCode}
+                        onChangeText={(text) => setJoinCode(text.toUpperCase())}
+                        maxLength={6}
+                        autoCapitalize="characters"
+                        autoCorrect={false}
+                    />
+
+                    <TouchableOpacity
+                        style={[styles.joinButton, (!joinCode || joining) && styles.joinButtonDisabled]}
+                        onPress={handleJoinWithCode}
+                        disabled={!joinCode || joining}
+                    >
+                        {joining ? (
+                            <ActivityIndicator color="#FFFFFF" />
+                        ) : (
+                            <Text style={styles.joinButtonText}>Rejoindre</Text>
+                        )}
+                    </TouchableOpacity>
+                </View>
+
+                {/* Info Text */}
+                <View style={[styles.infoBox, { backgroundColor: isDark ? '#1E293B' : '#F1F5F9', borderColor: isDark ? '#334155' : '#E2E8F0' }]}>
+                    <Text style={[styles.infoText, subTextStyle]}>
+                        💡 <Text style={{ fontWeight: '600' }}>Comment ça marche ?</Text>
+                    </Text>
+                    <Text style={[styles.infoText, subTextStyle]}>
+                        • Créez une invitation avec un code court{'\n'}
+                        • Partagez le lien ou le code avec votre partenaire{'\n'}
+                        • Votre partenaire scanne le QR ou entre le code{'\n'}
+                        • Une fois accepté, profitez du mode Duo Tasbih ensemble !
+                    </Text>
+                </View>
+            </ScrollView>
         </SafeAreaView>
     );
 }
@@ -182,9 +310,12 @@ const styles = StyleSheet.create({
     headerTitle: {
         fontSize: 18,
         fontWeight: '700',
+        fontFamily: 'Outfit',
     },
     content: {
         flex: 1,
+    },
+    contentContainer: {
         padding: 24,
     },
     iconContainer: {
@@ -199,84 +330,115 @@ const styles = StyleSheet.create({
         alignItems: 'center',
     },
     title: {
-        fontSize: 24,
+        fontSize: 28,
         fontWeight: 'bold',
         textAlign: 'center',
         marginBottom: 12,
+        fontFamily: 'Outfit',
     },
     subtitle: {
         fontSize: 16,
         textAlign: 'center',
         marginBottom: 32,
         lineHeight: 24,
+        fontFamily: 'Plus Jakarta Sans',
     },
-    codeCard: {
-        padding: 24,
-        borderRadius: 20,
-        alignItems: 'center',
-        marginBottom: 32,
-        borderWidth: 1,
-        borderStyle: 'dashed',
-    },
-    codeLabel: {
-        fontSize: 14,
-        marginBottom: 8,
-        textTransform: 'uppercase',
-        letterSpacing: 1,
-    },
-    codeValue: {
-        fontSize: 32,
-        fontWeight: '800',
-        marginBottom: 24,
-        letterSpacing: 2,
-    },
-    codeActions: {
+    createButton: {
+        backgroundColor: '#10B981',
         flexDirection: 'row',
+        alignItems: 'center',
+        justifyContent: 'center',
+        paddingVertical: 18,
+        paddingHorizontal: 24,
+        borderRadius: 16,
+        gap: 12,
+        marginBottom: 24,
+        shadowColor: '#10B981',
+        shadowOffset: { width: 0, height: 4 },
+        shadowOpacity: 0.3,
+        shadowRadius: 8,
+        elevation: 4,
+    },
+    createButtonDisabled: {
+        opacity: 0.5,
+    },
+    createButtonText: {
+        color: '#FFFFFF',
+        fontSize: 18,
+        fontWeight: '600',
+        fontFamily: 'Outfit',
+    },
+    divider: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        marginVertical: 24,
         gap: 16,
     },
-    actionButton: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        backgroundColor: '#F1F5F9',
-        paddingVertical: 10,
-        paddingHorizontal: 20,
-        borderRadius: 12,
-        gap: 8,
+    dividerLine: {
+        flex: 1,
+        height: 1,
     },
-    actionText: {
+    dividerText: {
+        fontSize: 14,
         fontWeight: '600',
+        textTransform: 'uppercase',
+        letterSpacing: 1,
+        fontFamily: 'Plus Jakarta Sans',
     },
-    inputSection: {
-        gap: 12,
+    joinSection: {
+        padding: 20,
+        borderRadius: 16,
+        borderWidth: 1,
+        marginBottom: 24,
     },
-    inputLabel: {
-        fontSize: 16,
-        fontWeight: '600',
+    joinTitle: {
+        fontSize: 18,
+        fontWeight: '700',
+        marginBottom: 8,
+        fontFamily: 'Outfit',
+    },
+    joinSubtitle: {
+        fontSize: 14,
+        marginBottom: 16,
+        fontFamily: 'Plus Jakarta Sans',
     },
     input: {
         height: 56,
-        borderRadius: 16,
-        paddingHorizontal: 16,
-        fontSize: 16,
-        borderWidth: 1,
+        borderRadius: 12,
+        paddingHorizontal: 20,
+        fontSize: 18,
+        fontWeight: '600',
+        letterSpacing: 2,
+        textAlign: 'center',
+        borderWidth: 2,
+        marginBottom: 12,
+        fontFamily: 'monospace',
     },
-    linkButton: {
-        flexDirection: 'row',
-        height: 56,
+    joinButton: {
         backgroundColor: '#10B981',
-        borderRadius: 16,
-        justifyContent: 'center',
+        paddingVertical: 16,
+        borderRadius: 12,
         alignItems: 'center',
-        gap: 8,
+    },
+    joinButtonDisabled: {
+        opacity: 0.5,
+    },
+    joinButtonText: {
+        color: '#FFFFFF',
+        fontSize: 16,
+        fontWeight: '600',
+        fontFamily: 'Outfit',
+    },
+    infoBox: {
+        padding: 20,
+        borderRadius: 16,
+        borderWidth: 1,
         marginTop: 8,
     },
-    linkButtonDisabled: {
-        backgroundColor: '#94A3B8',
-        opacity: 0.7,
-    },
-    linkButtonText: {
-        color: '#FFFFFF',
-        fontSize: 18,
-        fontWeight: 'bold',
+    infoText: {
+        fontSize: 14,
+        lineHeight: 22,
+        fontFamily: 'Plus Jakarta Sans',
+        marginBottom: 8,
     },
 });

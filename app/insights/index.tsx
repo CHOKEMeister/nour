@@ -1,18 +1,13 @@
 import React, { useState } from 'react';
-import { ScrollView, View, Text, StyleSheet, TouchableOpacity, Dimensions } from 'react-native';
+import { ScrollView, View, Text, StyleSheet, TouchableOpacity } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { LinearGradient } from 'expo-linear-gradient';
-import { useData } from '../../context/DataContext';
-import { ChevronLeft, Sparkles, TrendingUp, Brain, Heart, Activity, Calendar } from 'lucide-react-native';
-
-const { width } = Dimensions.get('window');
+import { ChevronLeft, Sparkles, TrendingUp, Brain, Heart } from 'lucide-react-native';
+import { darkTheme, spacing, radius, fontSize as fs, fontWeight as fw } from '../../constants/theme';
 
 export default function InsightsScreen() {
     const router = useRouter();
-    const { theme } = useData();
-    const isDark = theme === 'dark';
-
     const [selectedMood, setSelectedMood] = useState<string | null>(null);
 
     const moods = [
@@ -29,19 +24,17 @@ export default function InsightsScreen() {
         { label: 'Dhikr', value: '1.2k', trend: '+200', color: '#F59E0B' },
     ];
 
-    const bgStyle = { backgroundColor: isDark ? '#0F172A' : '#F8FAFC' };
-    const cardBgStyle = { backgroundColor: isDark ? '#1E293B' : '#FFFFFF', borderColor: isDark ? '#334155' : '#E2E8F0' };
-    const textStyle = { color: isDark ? '#F1F5F9' : '#1E293B' };
-    const subTextStyle = { color: isDark ? '#94A3B8' : '#64748B' };
+    const today = new Date();
+    const dateStr = today.toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' });
 
     return (
-        <SafeAreaView style={[styles.container, bgStyle]} edges={['top']}>
+        <SafeAreaView style={styles.container} edges={['top']}>
             {/* Header */}
-            <View style={[styles.header, isDark && { backgroundColor: '#0F172A', borderBottomColor: '#334155' }]}>
-                <TouchableOpacity onPress={() => router.back()} style={[styles.backButton, isDark && { backgroundColor: '#1E293B' }]}>
-                    <ChevronLeft size={24} color={isDark ? '#F1F5F9' : '#1E293B'} />
+            <View style={styles.header}>
+                <TouchableOpacity onPress={() => router.back()} style={styles.backButton}>
+                    <ChevronLeft size={24} color={darkTheme.text} />
                 </TouchableOpacity>
-                <Text style={[styles.headerTitle, textStyle]}>Insights IA</Text>
+                <Text style={styles.headerTitle}>Insights IA</Text>
                 <View style={{ width: 40 }} />
             </View>
 
@@ -61,7 +54,7 @@ export default function InsightsScreen() {
                         "MashaAllah, votre constance dans les prières de Fajr cette semaine a renforcé votre lumière spirituelle. Continuez ainsi !"
                     </Text>
                     <View style={styles.heroFooter}>
-                        <Text style={styles.heroDate}>Aujourd'hui, 27 Nov</Text>
+                        <Text style={styles.heroDate}>Aujourd'hui, {dateStr}</Text>
                         <View style={styles.aiBadge}>
                             <Text style={styles.aiBadgeText}>Généré par IA</Text>
                         </View>
@@ -70,20 +63,19 @@ export default function InsightsScreen() {
 
                 {/* Mood Tracker */}
                 <View style={styles.section}>
-                    <Text style={[styles.sectionTitle, textStyle]}>Comment vous sentez-vous ?</Text>
+                    <Text style={styles.sectionTitle}>Comment vous sentez-vous ?</Text>
                     <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.moodContainer}>
                         {moods.map((mood) => (
                             <TouchableOpacity
                                 key={mood.id}
                                 style={[
                                     styles.moodItem,
-                                    cardBgStyle,
-                                    selectedMood === mood.id && { backgroundColor: isDark ? 'rgba(139, 92, 246, 0.2)' : '#F3E8FF', borderColor: '#8B5CF6' }
+                                    selectedMood === mood.id && styles.moodSelected
                                 ]}
                                 onPress={() => setSelectedMood(mood.id)}
                             >
                                 <Text style={styles.moodIcon}>{mood.icon}</Text>
-                                <Text style={[styles.moodLabel, subTextStyle, selectedMood === mood.id && { color: '#8B5CF6', fontWeight: 'bold' }]}>
+                                <Text style={[styles.moodLabel, selectedMood === mood.id && styles.moodLabelSelected]}>
                                     {mood.label}
                                 </Text>
                             </TouchableOpacity>
@@ -91,12 +83,12 @@ export default function InsightsScreen() {
                     </ScrollView>
                 </View>
 
-                {/* Weekly Stats Grid */}
+                {/* Weekly Stats */}
                 <View style={styles.statsGrid}>
                     {stats.map((stat, index) => (
-                        <View key={index} style={[styles.statCard, cardBgStyle]}>
-                            <Text style={[styles.statLabel, subTextStyle]}>{stat.label}</Text>
-                            <Text style={[styles.statValue, textStyle]}>{stat.value}</Text>
+                        <View key={index} style={styles.statCard}>
+                            <Text style={styles.statLabel}>{stat.label}</Text>
+                            <Text style={styles.statValue}>{stat.value}</Text>
                             <View style={[styles.trendBadge, { backgroundColor: `${stat.color}20` }]}>
                                 <TrendingUp size={12} color={stat.color} />
                                 <Text style={[styles.trendText, { color: stat.color }]}>{stat.trend}</Text>
@@ -107,39 +99,39 @@ export default function InsightsScreen() {
 
                 {/* Focus Areas */}
                 <View style={styles.section}>
-                    <Text style={[styles.sectionTitle, textStyle]}>Points d'Attention</Text>
-                    <View style={[styles.focusCard, cardBgStyle]}>
+                    <Text style={styles.sectionTitle}>Points d'Attention</Text>
+                    <View style={styles.focusCard}>
                         <View style={styles.focusItem}>
-                            <View style={[styles.focusIcon, { backgroundColor: '#FEF3C7' }]}>
+                            <View style={[styles.focusIcon, { backgroundColor: '#D9770620' }]}>
                                 <Brain size={20} color="#D97706" />
                             </View>
                             <View style={styles.focusContent}>
-                                <Text style={[styles.focusTitle, textStyle]}>Concentration (Khushu)</Text>
-                                <Text style={[styles.focusDesc, subTextStyle]}>Essayez de méditer 2min avant la prière.</Text>
+                                <Text style={styles.focusTitle}>Concentration (Khushu)</Text>
+                                <Text style={styles.focusDesc}>Essayez de méditer 2min avant la prière.</Text>
                             </View>
                         </View>
-                        <View style={[styles.divider, isDark && { backgroundColor: '#334155' }]} />
+                        <View style={styles.divider} />
                         <View style={styles.focusItem}>
-                            <View style={[styles.focusIcon, { backgroundColor: '#E0E7FF' }]}>
+                            <View style={[styles.focusIcon, { backgroundColor: '#4F46E520' }]}>
                                 <Heart size={20} color="#4F46E5" />
                             </View>
                             <View style={styles.focusContent}>
-                                <Text style={[styles.focusTitle, textStyle]}>Gratitude</Text>
-                                <Text style={[styles.focusDesc, subTextStyle]}>N'oubliez pas vos Adhkar du soir.</Text>
+                                <Text style={styles.focusTitle}>Gratitude</Text>
+                                <Text style={styles.focusDesc}>N'oubliez pas vos Adhkar du soir.</Text>
                             </View>
                         </View>
                     </View>
                 </View>
 
-                {/* Activity Chart Placeholder */}
+                {/* Activity Chart */}
                 <View style={styles.section}>
-                    <Text style={[styles.sectionTitle, textStyle]}>Activité Spirituelle</Text>
-                    <View style={[styles.chartCard, cardBgStyle]}>
+                    <Text style={styles.sectionTitle}>Activité Spirituelle</Text>
+                    <View style={styles.chartCard}>
                         <View style={styles.chartBars}>
                             {[40, 60, 30, 80, 50, 90, 70].map((h, i) => (
                                 <View key={i} style={styles.barContainer}>
-                                    <View style={[styles.bar, { height: `${h}%`, backgroundColor: i === 5 ? '#8B5CF6' : isDark ? '#334155' : '#E2E8F0' }]} />
-                                    <Text style={[styles.barLabel, subTextStyle]}>{['L', 'M', 'M', 'J', 'V', 'S', 'D'][i]}</Text>
+                                    <View style={[styles.bar, { height: `${h}%`, backgroundColor: i === 5 ? '#8B5CF6' : darkTheme.glass }]} />
+                                    <Text style={styles.barLabel}>{['L', 'M', 'M', 'J', 'V', 'S', 'D'][i]}</Text>
                                 </View>
                             ))}
                         </View>
@@ -153,55 +145,52 @@ export default function InsightsScreen() {
 const styles = StyleSheet.create({
     container: {
         flex: 1,
+        backgroundColor: darkTheme.background,
     },
     header: {
         flexDirection: 'row',
         alignItems: 'center',
         justifyContent: 'space-between',
-        padding: 16,
+        padding: spacing.lg,
         borderBottomWidth: 1,
-        borderBottomColor: '#E2E8F0',
+        borderBottomColor: darkTheme.border,
     },
     backButton: {
-        padding: 8,
-        borderRadius: 12,
-        backgroundColor: '#F1F5F9',
+        padding: spacing.sm,
+        borderRadius: radius.lg,
+        backgroundColor: darkTheme.glass,
     },
     headerTitle: {
-        fontSize: 18,
-        fontWeight: '700',
+        fontSize: fs.lg,
+        fontWeight: fw.bold,
+        color: darkTheme.text,
     },
     content: {
-        padding: 20,
+        padding: spacing.xl,
         paddingBottom: 40,
     },
     heroCard: {
-        padding: 24,
-        borderRadius: 24,
-        marginBottom: 24,
-        shadowColor: '#8B5CF6',
-        shadowOffset: { width: 0, height: 4 },
-        shadowOpacity: 0.3,
-        shadowRadius: 12,
-        elevation: 8,
+        padding: spacing.xl,
+        borderRadius: radius['2xl'],
+        marginBottom: spacing.xl,
     },
     heroHeader: {
         flexDirection: 'row',
         alignItems: 'center',
-        marginBottom: 16,
-        gap: 8,
+        marginBottom: spacing.lg,
+        gap: spacing.sm,
     },
     heroTitle: {
         color: '#FFFFFF',
-        fontSize: 18,
-        fontWeight: 'bold',
+        fontSize: fs.lg,
+        fontWeight: fw.bold,
     },
     heroText: {
         color: '#FFFFFF',
-        fontSize: 16,
+        fontSize: fs.base,
         lineHeight: 24,
         fontStyle: 'italic',
-        marginBottom: 20,
+        marginBottom: spacing.lg,
         opacity: 0.9,
     },
     heroFooter: {
@@ -211,118 +200,140 @@ const styles = StyleSheet.create({
     },
     heroDate: {
         color: 'rgba(255,255,255,0.7)',
-        fontSize: 12,
+        fontSize: fs.xs,
     },
     aiBadge: {
         backgroundColor: 'rgba(255,255,255,0.2)',
         paddingHorizontal: 10,
         paddingVertical: 4,
-        borderRadius: 12,
+        borderRadius: radius.lg,
     },
     aiBadgeText: {
         color: '#FFFFFF',
         fontSize: 10,
-        fontWeight: 'bold',
+        fontWeight: fw.bold,
     },
     section: {
-        marginBottom: 24,
+        marginBottom: spacing.xl,
     },
     sectionTitle: {
-        fontSize: 18,
-        fontWeight: '700',
-        marginBottom: 16,
+        fontSize: fs.lg,
+        fontWeight: fw.bold,
+        color: darkTheme.text,
+        marginBottom: spacing.lg,
     },
     moodContainer: {
-        gap: 12,
+        gap: spacing.md,
     },
     moodItem: {
-        padding: 16,
-        borderRadius: 16,
+        padding: spacing.lg,
+        borderRadius: radius.xl,
         alignItems: 'center',
         borderWidth: 1,
         minWidth: 80,
+        backgroundColor: darkTheme.glass,
+        borderColor: darkTheme.border,
+    },
+    moodSelected: {
+        backgroundColor: 'rgba(139,92,246,0.2)',
+        borderColor: '#8B5CF6',
     },
     moodIcon: {
         fontSize: 24,
-        marginBottom: 8,
+        marginBottom: spacing.sm,
     },
     moodLabel: {
-        fontSize: 12,
-        fontWeight: '500',
+        fontSize: fs.xs,
+        fontWeight: fw.medium,
+        color: darkTheme.textMuted,
+    },
+    moodLabelSelected: {
+        color: '#8B5CF6',
+        fontWeight: fw.bold,
     },
     statsGrid: {
         flexDirection: 'row',
-        gap: 12,
-        marginBottom: 24,
+        gap: spacing.md,
+        marginBottom: spacing.xl,
     },
     statCard: {
         flex: 1,
-        padding: 16,
-        borderRadius: 16,
+        padding: spacing.lg,
+        borderRadius: radius.xl,
         borderWidth: 1,
         alignItems: 'center',
+        backgroundColor: darkTheme.glass,
+        borderColor: darkTheme.border,
     },
     statLabel: {
-        fontSize: 12,
+        fontSize: fs.xs,
         marginBottom: 4,
+        color: darkTheme.textMuted,
     },
     statValue: {
-        fontSize: 20,
-        fontWeight: 'bold',
-        marginBottom: 8,
+        fontSize: fs.xl,
+        fontWeight: fw.bold,
+        marginBottom: spacing.sm,
+        color: darkTheme.text,
     },
     trendBadge: {
         flexDirection: 'row',
         alignItems: 'center',
         paddingHorizontal: 8,
         paddingVertical: 4,
-        borderRadius: 12,
+        borderRadius: radius.lg,
         gap: 4,
     },
     trendText: {
         fontSize: 10,
-        fontWeight: 'bold',
+        fontWeight: fw.bold,
     },
     focusCard: {
-        borderRadius: 20,
+        borderRadius: radius['2xl'],
         borderWidth: 1,
         padding: 4,
+        backgroundColor: darkTheme.glass,
+        borderColor: darkTheme.border,
     },
     focusItem: {
         flexDirection: 'row',
         alignItems: 'center',
-        padding: 16,
+        padding: spacing.lg,
     },
     focusIcon: {
         width: 40,
         height: 40,
-        borderRadius: 12,
+        borderRadius: radius.lg,
         justifyContent: 'center',
         alignItems: 'center',
-        marginRight: 16,
+        marginRight: spacing.lg,
     },
     focusContent: {
         flex: 1,
     },
     focusTitle: {
-        fontSize: 16,
-        fontWeight: '600',
+        fontSize: fs.base,
+        fontWeight: fw.semibold,
         marginBottom: 2,
+        color: darkTheme.text,
     },
     focusDesc: {
-        fontSize: 13,
+        fontSize: fs.sm,
+        color: darkTheme.textMuted,
     },
     divider: {
         height: 1,
-        backgroundColor: '#E2E8F0',
+        backgroundColor: darkTheme.border,
         marginLeft: 72,
     },
     chartCard: {
-        padding: 20,
-        borderRadius: 20,
+        padding: spacing.xl,
+        borderRadius: radius['2xl'],
         borderWidth: 1,
         height: 200,
         justifyContent: 'flex-end',
+        backgroundColor: darkTheme.glass,
+        borderColor: darkTheme.border,
     },
     chartBars: {
         flexDirection: 'row',
@@ -332,7 +343,7 @@ const styles = StyleSheet.create({
     },
     barContainer: {
         alignItems: 'center',
-        gap: 8,
+        gap: spacing.sm,
         flex: 1,
     },
     bar: {
@@ -341,5 +352,6 @@ const styles = StyleSheet.create({
     },
     barLabel: {
         fontSize: 10,
+        color: darkTheme.textMuted,
     },
 });
